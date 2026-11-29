@@ -51,6 +51,25 @@ const EMPTY: AdminData = {
   settings: null,
 };
 
+const DEFAULT_STATS: AdminAnalyticsStats = {
+  total: 0,
+  pending: 0,
+  processing: 0,
+  completed: 0,
+  avgCompletion: 0,
+  avgResponse: 0,
+  daily: 0,
+  weekly: 0,
+  monthly: 0,
+  users: 0,
+  teamCount: 0,
+  docsCount: 0,
+  perTeam: [],
+  topUsers: [],
+  topDocs: [],
+  timeSeries: [],
+};
+
 interface AdminStore extends AdminData {
   ready: boolean;
   loading: boolean;
@@ -80,39 +99,54 @@ interface AdminStore extends AdminData {
 const Ctx = createContext<AdminStore | null>(null);
 
 async function loadAll(): Promise<AdminData> {
-  const [team, activity, news, settings, notificationsRes] = await Promise.all([
-    supabase.from("team_members").select("*"),
-    supabase.from("activity_logs").select("*").order("created_at", { ascending: false }).limit(200),
-    supabase.from("news").select("*").order("published_at", { ascending: false }).limit(100),
-    supabase.from("settings").select("*").maybeSingle(),
-    listAllNotifications({ data: { limit: 150 } }).catch(() => []),
-  ]);
-
-  const notifications = (notificationsRes as NotificationRow[]) || [];
-  const teamData = team.data ?? [];
-  const teamIds = teamData.map((t: any) => t.id);
-
-  let teamProfiles: ProfileRow[] = [];
-  let teamRoles: RoleRow[] = [];
-  if (teamIds.length > 0) {
-    const [{ data: profs }, { data: rolesData }] = await Promise.all([
-      supabase.from("profiles").select("*").in("id", teamIds),
-      supabase.from("user_roles").select("*").in("user_id", teamIds),
+  try {
+    const [team, activity, news, settings, notificationsRes] = await Promise.all([
+      supabase.from("team_members").select("*").then((r) => r, () => ({ data: [] })),
+      supabase
+        .from("activity_logs")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(200)
+        .then((r) => r, () => ({ data: [] })),
+      supabase
+        .from("news")
+        .select("*")
+        .order("published_at", { ascending: false })
+        .limit(100)
+        .then((r) => r, () => ({ data: [] })),
+      supabase.from("settings").select("*").maybeSingle().then((r) => r, () => ({ data: null })),
+      listAllNotifications({ data: { limit: 150 } }).catch(() => []),
     ]);
-    teamProfiles = profs ?? [];
-    teamRoles = rolesData ?? [];
-  }
 
-  return {
-    profiles: teamProfiles,
-    roles: teamRoles,
-    team: teamData,
-    documents: [],
-    activity: activity.data ?? [],
-    news: news.data ?? [],
-    settings: settings.data ?? null,
-    notifications,
-  };
+    const notifications = (notificationsRes as NotificationRow[]) || [];
+    const teamData = (team as any).data ?? [];
+    const teamIds = teamData.map((t: any) => t.id);
+
+    let teamProfiles: ProfileRow[] = [];
+    let teamRoles: RoleRow[] = [];
+    if (teamIds.length > 0) {
+      const [{ data: profs }, { data: rolesData }] = await Promise.all([
+        supabase.from("profiles").select("*").in("id", teamIds).then((r) => r, () => ({ data: [] })),
+        supabase.from("user_roles").select("*").in("user_id", teamIds).then((r) => r, () => ({ data: [] })),
+      ]);
+      teamProfiles = profs ?? [];
+      teamRoles = rolesData ?? [];
+    }
+
+    return {
+      profiles: teamProfiles,
+      roles: teamRoles,
+      team: teamData,
+      documents: [],
+      activity: (activity as any).data ?? [],
+      news: (news as any).data ?? [],
+      settings: (settings as any).data ?? null,
+      notifications,
+    };
+  } catch (err) {
+    console.error("[loadAll] Error loading admin data:", err);
+    return EMPTY;
+  }
 }
 
 export function AdminProvider({ children }: { children: ReactNode }) {
@@ -253,11 +287,41 @@ export function AdminProvider({ children }: { children: ReactNode }) {
       const t0 = Date.now();
       console.log("[PERF][STORE] T5: Admin refresh started");
       try {
+        const fetchStats = async (): Promise<AdminAnalyticsStats> => {
+          try {
+            const { data: rpcData, error: rpcErr } = await supabase.rpc("get_admin_analytics");
+            if (!rpcErr && rpcData) {
+              return rpcData as unknown as AdminAnalyticsStats;
+            }
+          } catch (_) {}
+          try {
+            const res = await getAdminAnalytics();
+            if (res) return res;
+          } catch (_) {}
+          return DEFAULT_STATS;
+        };
+
         const [allData, statsData] = await Promise.all([
-          loadAll(),
-          getAdminAnalytics(),
-          fetchRequestsPage(lastFetchParams.current.page, lastFetchParams.current.filters),
+          loadAll().catch((err) => {
+            console.error("[AdminStore] loadAll error:", err);
+            return EMPTY;
+          }),
+          fetchStats().catch(() => DEFAULT_STATS),
+          fetchRequestsPage(lastFetchParams.current.page, lastFetchParams.current.filters).catch((err) => {
+            console.error("[AdminStore] fetchRequestsPage error:", err);
+          }),
         ]);
+
+        const rawStats = statsData || DEFAULT_STATS;
+        const safeStats: AdminAnalyticsStats = {
+          ...DEFAULT_STATS,
+          ...rawStats,
+          perTeam: Array.isArray(rawStats.perTeam) ? rawStats.perTeam : [],
+          topUsers: Array.isArray(rawStats.topUsers) ? rawStats.topUsers : [],
+          topDocs: Array.isArray(rawStats.topDocs) ? rawStats.topDocs : [],
+          timeSeries: Array.isArray(rawStats.timeSeries) ? rawStats.timeSeries : [],
+        };
+
         console.log(
           `[PERF][HYDRATION] T6: Admin parallel queries resolved in ${Date.now() - t0}ms`,
         );
@@ -275,7 +339,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
             roles: Array.from(roleMap.values()),
           };
         });
-        setStats(statsData);
+        setStats(safeStats);
         setReady(true);
         setHasLoaded(true);
         setError(null);
@@ -291,8 +355,24 @@ export function AdminProvider({ children }: { children: ReactNode }) {
   );
 
   const check = useCallback(async () => {
-    const { data: rpc } = await supabase.rpc("is_admin");
-    const ok = rpc === true;
+    let ok = false;
+    try {
+      const { data: rpc } = await supabase.rpc("is_admin");
+      ok = rpc === true;
+      if (!ok) {
+        const { data } = await supabase.auth.getUser();
+        if (data?.user?.id) {
+          const { data: roleRow } = await supabase
+            .from("user_roles")
+            .select("role")
+            .eq("user_id", data.user.id)
+            .eq("role", "admin")
+            .maybeSingle();
+          if (roleRow?.role === "admin") ok = true;
+        }
+      }
+    } catch (_) {}
+
     setAuthed(ok);
     if (ok) {
       const { data } = await supabase.auth.getSession();
@@ -588,11 +668,26 @@ export function AdminProvider({ children }: { children: ReactNode }) {
 
         let ok = false;
         for (let i = 0; i < 5; i++) {
-          const { data: rpc } = await supabase.rpc("is_admin");
-          if (rpc === true) {
-            ok = true;
-            break;
-          }
+          try {
+            const { data: rpc } = await supabase.rpc("is_admin");
+            if (rpc === true) {
+              ok = true;
+              break;
+            }
+            const { data } = await supabase.auth.getUser();
+            if (data?.user?.id) {
+              const { data: roleRow } = await supabase
+                .from("user_roles")
+                .select("role")
+                .eq("user_id", data.user.id)
+                .eq("role", "admin")
+                .maybeSingle();
+              if (roleRow?.role === "admin") {
+                ok = true;
+                break;
+              }
+            }
+          } catch (_) {}
           await new Promise((r) => setTimeout(r, 200));
         }
 

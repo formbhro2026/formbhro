@@ -72,7 +72,7 @@ function AdminAnalytics() {
       <div className="grid gap-4 xl:grid-cols-3">
         <Panel title="Team Engagement & Status">
           <ul className="space-y-2 text-xs">
-            {stats.perTeam.map((t) => (
+            {(stats.perTeam ?? []).map((t) => (
               <li key={t.id} className="rounded-xl border border-border-subtle bg-bg px-3 py-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 truncate">
@@ -93,7 +93,7 @@ function AdminAnalytics() {
                 </div>
               </li>
             ))}
-            {!stats.perTeam.length && (
+            {!(stats.perTeam ?? []).length && (
               <li className="py-6 text-center text-text-muted">No team members yet.</li>
             )}
           </ul>
@@ -141,7 +141,7 @@ function AdminAnalytics() {
 
         <Panel title="Most Active Users">
           <ul className="space-y-2 text-xs">
-            {stats.topUsers.map((user) => (
+            {(stats.topUsers ?? []).map((user) => (
               <li
                 key={user.id}
                 className="flex items-center justify-between gap-2 rounded-xl border border-border-subtle bg-bg px-3 py-2.5"
@@ -159,7 +159,7 @@ function AdminAnalytics() {
                 </span>
               </li>
             ))}
-            {!stats.topUsers.length && (
+            {!(stats.topUsers ?? []).length && (
               <li className="py-6 text-center text-center text-text-muted">No activity yet.</li>
             )}
           </ul>

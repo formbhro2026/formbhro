@@ -117,7 +117,7 @@ function AdminTeam() {
   const detail = team.find((t) => t.id === selected) ?? null;
   const detailProfile = profileOf(detail?.id);
   const detailRequests = requestsPage.filter((r) => r.assigned_team_id === detail?.id);
-  const detailStat = stats?.perTeam.find((t) => t.id === detail?.id);
+  const detailStat = (stats?.perTeam ?? []).find((t) => t.id === detail?.id);
   const detailTotal = detailStat?.total ?? 0;
   const detailDone = detailStat?.done ?? 0;
   const detailRole = roles.find((r) => r.user_id === detail?.id)?.role ?? "team";
@@ -393,7 +393,7 @@ function AdminTeam() {
           </thead>
           <tbody>
             {rows.map(({ member, profile }) => {
-              const teamStat = stats?.perTeam.find((t) => t.id === member.id);
+              const teamStat = (stats?.perTeam ?? []).find((t) => t.id === member.id);
               const mineTotal = teamStat?.total ?? 0;
               const mineDone = teamStat?.done ?? 0;
               return (

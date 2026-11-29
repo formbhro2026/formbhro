@@ -888,13 +888,15 @@ public class MainActivity extends BridgeActivity {
                 webView.addJavascriptInterface(new FormbharoNativeBridge(), "FormbharoNativeBridge");
 
                 try {
-                    int currentVersion = 10425;
-                    android.content.SharedPreferences prefs = getSharedPreferences("formbhro_prefs", android.content.Context.MODE_PRIVATE);
+                    int currentVersion = 10426;
+                    android.content.SharedPreferences prefs = getSharedPreferences("formbhro_prefs",
+                            android.content.Context.MODE_PRIVATE);
                     int lastVersion = prefs.getInt("last_cache_version_code", 0);
                     if (lastVersion < currentVersion) {
                         webView.clearCache(true);
                         prefs.edit().putInt("last_cache_version_code", currentVersion).apply();
-                        android.util.Log.i("MainActivity", "[CACHE] Wiped WebView cache for new version: " + currentVersion);
+                        android.util.Log.i("MainActivity",
+                                "[CACHE] Wiped WebView cache for new version: " + currentVersion);
                     }
                 } catch (Throwable t) {
                     android.util.Log.w("MainActivity", "Error checking version cache: " + t.getMessage());

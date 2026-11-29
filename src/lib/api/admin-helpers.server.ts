@@ -2,9 +2,25 @@
 
 export async function assertAdmin(context: {
   supabase: { rpc: (fn: "is_admin") => PromiseLike<{ data: unknown }> };
+  userId?: string;
 }) {
-  const { data } = await context.supabase.rpc("is_admin");
-  if (data !== true) throw new Error("Forbidden");
+  try {
+    const { data } = await context.supabase.rpc("is_admin");
+    if (data === true) return;
+  } catch (_) {}
+
+  if (context.userId) {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: roleRow } = await supabaseAdmin
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", context.userId)
+      .eq("role", "admin")
+      .maybeSingle();
+    if (roleRow?.role === "admin") return;
+  }
+
+  throw new Error("Forbidden: admin access required");
 }
 
 /**
@@ -66,11 +82,24 @@ export async function assertPermission(
   },
   permission: "can_manage_team" | "can_view_analytics" | "can_delete_messages",
 ): Promise<void> {
-  const { data: isAdmin } = await context.supabase.rpc("is_admin");
-  if (isAdmin === true) return; // admins always pass
+  try {
+    const { data: isAdmin } = await context.supabase.rpc("is_admin");
+    if (isAdmin === true) return; // admins always pass
+  } catch (_) {}
+
+  // Check if super-admin via user_roles table
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  if (context.userId) {
+    const { data: roleRow } = await supabaseAdmin
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", context.userId)
+      .eq("role", "admin")
+      .maybeSingle();
+    if (roleRow?.role === "admin") return;
+  }
 
   // Load the caller's permissions from team_members
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: member } = await supabaseAdmin
     .from("team_members")
     .select("permissions")

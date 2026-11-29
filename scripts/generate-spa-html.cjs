@@ -54,7 +54,7 @@ async function main() {
       const serverModule = await import(serverUrl);
       if (serverModule?.default?.fetch) {
         const req = new Request('http://localhost/');
-        const res = await serverModule.default.fetch(req, {}, { waitUntil: () => {} });
+        const res = await serverModule.default.fetch(req, {}, { waitUntil: () => { } });
         if (res.status === 200) {
           const html = await res.text();
           if (html && html.length > 500 && html.includes('<!DOCTYPE html>')) {
