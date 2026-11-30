@@ -234,6 +234,9 @@ export const createTeamMember = createServerFn({ method: "POST" })
       email: data.email,
       full_name: data.full_name,
       team_code: teamCode,
+      job_title: data.job_title,
+      role: data.role,
+      temp_password: data.password,
     };
   });
 
@@ -1494,11 +1497,11 @@ export const searchUserDocuments = createServerFn({ method: "POST" })
         .maybeSingle();
       userProfile = prof;
     } else {
-      // 1a. Check if q is a request reference (e.g. FRM-B46703B) or matches a request id/reference
+      // 1a. Check if q is a request reference (e.g. FRM-B46703B)
       const { data: matchingReq } = await supabaseAdmin
         .from("requests")
         .select("user_id, reference, id")
-        .or(`reference.ilike.%${q}%,id.ilike.%${q}%`)
+        .ilike("reference", `%${q}%`)
         .limit(1)
         .maybeSingle();
 
@@ -1511,11 +1514,11 @@ export const searchUserDocuments = createServerFn({ method: "POST" })
           .maybeSingle();
         userProfile = prof;
       } else {
-        // 1b. Search profiles by email, phone, name, or partial id
+        // 1b. Search profiles by email, phone, or name (UUID id cannot use ilike in PostgreSQL)
         const { data: profs } = await supabaseAdmin
           .from("profiles")
           .select("id, full_name, email, phone")
-          .or(`email.ilike.%${q}%,phone.ilike.%${q}%,full_name.ilike.%${q}%,id.ilike.%${q}%`)
+          .or(`email.ilike.%${q}%,phone.ilike.%${q}%,full_name.ilike.%${q}%`)
           .limit(1);
         if (profs && profs.length > 0) {
           userProfile = profs[0];
@@ -1525,6 +1528,56 @@ export const searchUserDocuments = createServerFn({ method: "POST" })
     }
 
     if (!targetUserId) {
+      // Check if any documents match by file_name directly
+      const { data: matchingDocs } = await supabaseAdmin
+        .from("documents")
+        .select("*")
+        .ilike("file_name", `%${q}%`)
+        .order("created_at", { ascending: false })
+        .limit(50);
+
+      if (matchingDocs && matchingDocs.length > 0) {
+        const uploaderIds = Array.from(
+          new Set(matchingDocs.map((d: any) => d.uploaded_by).filter(Boolean)),
+        );
+        const { data: profs } = await supabaseAdmin
+          .from("profiles")
+          .select("id, full_name, email, phone")
+          .in("id", uploaderIds);
+        const profMap = new Map((profs || []).map((p: any) => [p.id, p]));
+
+        const mappedDocs = matchingDocs.map((d: any) => {
+          const p = profMap.get(d.uploaded_by);
+          const sizeKb = d.size_bytes ? Math.round(d.size_bytes / 1024) : 0;
+          const sizeStr = sizeKb > 1024 ? `${(sizeKb / 1024).toFixed(1)} MB` : `${sizeKb} KB`;
+          return {
+            id: d.id,
+            name: d.file_name,
+            kind: (d.kind || "doc") as "doc" | "pdf" | "image",
+            size: sizeStr,
+            storagePath: d.storage_path,
+            previewUrl: d.storage_path,
+            requestId: d.request_id || "Vault",
+            requestTitle: "Direct File Match",
+            uploadedBy:
+              d.uploader_role === "user" ? (p as any)?.full_name || "User" : "Support Team",
+            date: new Date(d.created_at).toLocaleDateString(),
+            createdAt: d.created_at,
+          };
+        });
+
+        const firstProf = profMap.get(matchingDocs[0].uploaded_by) as any;
+        return {
+          user: {
+            id: matchingDocs[0].uploaded_by || "vault",
+            name: firstProf?.full_name || "Document Match",
+            email: firstProf?.email || "—",
+            phone: firstProf?.phone || "—",
+          },
+          documents: mappedDocs,
+        };
+      }
+
       return { user: null, documents: [] };
     }
 

@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { UserPlus, MessageSquare } from "lucide-react";
+import { UserPlus, MessageSquare, Copy, Check, KeyRound, RefreshCw, AlertCircle } from "lucide-react";
 import { useAdmin } from "@/lib/admin-store";
 import {
   Button,
@@ -49,7 +49,7 @@ const BLANK = {
   email: "",
   phone: "",
   avatar_url: "",
-  password: "",
+  password: "Formbhro@2026",
   job_title: "Support Executive",
   role: "team" as "team" | "admin",
   active: true,
@@ -61,6 +61,15 @@ const BLANK = {
   } as TeamPermissions,
 };
 
+function generatePassword() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%&*";
+  let pwd = "Fb@";
+  for (let i = 0; i < 9; i++) {
+    pwd += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return pwd;
+}
+
 function AdminTeam() {
   const navigate = useNavigate();
   const { team, profiles, roles, requestsPage, refresh, profileOf, stats } = useAdmin();
@@ -68,11 +77,25 @@ function AdminTeam() {
   const [form, setForm] = useState({ ...BLANK });
   const [showForm, setShowForm] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [newMemberCreated, setNewMemberCreated] = useState<{
+    full_name: string;
+    email: string;
+    team_code: string;
+    password?: string;
+  } | null>(null);
+  const [copied, setCopied] = useState(false);
   const [msg, setMsg] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [assignTo, setAssignTo] = useState("");
-  // Inline permissions editor state (replaces window.confirm)
+
+  // Inline action dialog states
   const [editPerms, setEditPerms] = useState<TeamPermissions | null>(null);
+  const [resetPwdInput, setResetPwdInput] = useState<string | null>(null);
+  const [editTitleInput, setEditTitleInput] = useState<string | null>(null);
+  const [editRoleInput, setEditRoleInput] = useState<"team" | "admin" | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
   const [statusFilter, setStatusFilter] = useState<"all" | "online" | "away" | "offline">("all");
   const [tick, setTick] = useState(0);
 
@@ -141,17 +164,92 @@ function AdminTeam() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await run(async () => {
-      await createTeamMember({
-        data: { ...form, phone: form.phone || undefined, avatar_url: form.avatar_url || undefined },
+    setFormError(null);
+    setBusy(true);
+    try {
+      const res = await createTeamMember({
+        data: {
+          ...form,
+          phone: form.phone || undefined,
+          avatar_url: form.avatar_url || undefined,
+        },
       });
-      setForm({ ...BLANK });
+      setNewMemberCreated({
+        full_name: (res as any)?.full_name || form.full_name,
+        email: (res as any)?.email || form.email,
+        team_code: (res as any)?.team_code || "T-" + Math.floor(100000 + Math.random() * 900000),
+        password: form.password,
+      });
+      setForm({ ...BLANK, password: generatePassword() });
       setShowForm(false);
-    }, "Team member created. Share their special access code for them to sign in.");
+      await refresh();
+      setMsg({
+        tone: "ok",
+        text: `Team member ${(res as any)?.full_name || form.full_name} created successfully! Team code generated.`,
+      });
+    } catch (err: any) {
+      const errMsg = err instanceof Error ? err.message : "Failed to create team member.";
+      setFormError(errMsg);
+      setMsg({ tone: "error", text: errMsg });
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
     <div className="space-y-4">
+      {/* Newly Created Team Member Credentials Banner */}
+      {newMemberCreated && (
+        <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-4 shadow-xl">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-xs font-semibold text-emerald-300">
+                <Check className="h-3.5 w-3.5" /> Team Member Created Successfully
+              </span>
+              <h3 className="mt-2 text-base font-bold text-white">
+                {newMemberCreated.full_name}
+              </h3>
+              <p className="text-xs text-zinc-300 mt-0.5">
+                Share these login credentials with the team member.
+              </p>
+            </div>
+            <Button variant="ghost" onClick={() => setNewMemberCreated(null)}>
+              Dismiss
+            </Button>
+          </div>
+
+          <div className="mt-3 grid gap-2 sm:grid-cols-3 rounded-xl border border-white/10 bg-black/40 p-3 text-xs font-mono">
+            <div>
+              <span className="text-[10px] text-zinc-400 block uppercase font-sans">Team Access Code</span>
+              <span className="text-brand font-bold text-sm">{newMemberCreated.team_code}</span>
+            </div>
+            <div>
+              <span className="text-[10px] text-zinc-400 block uppercase font-sans">Email Address</span>
+              <span className="text-white text-xs break-all">{newMemberCreated.email}</span>
+            </div>
+            <div>
+              <span className="text-[10px] text-zinc-400 block uppercase font-sans">Password</span>
+              <span className="text-emerald-300 text-xs">{newMemberCreated.password || "—"}</span>
+            </div>
+          </div>
+
+          <div className="mt-3 flex items-center gap-2">
+            <Button
+              className="gap-1.5 text-xs"
+              onClick={() => {
+                const creds = `Formbhro Team Member Credentials\nName: ${newMemberCreated.full_name}\nTeam Code: ${newMemberCreated.team_code}\nEmail: ${newMemberCreated.email}\nPassword: ${newMemberCreated.password || ""}\nLogin URL: https://formbhro.com/team/login`;
+                navigator.clipboard.writeText(creds);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2500);
+              }}
+            >
+              {copied ? <Check className="h-3.5 w-3.5 text-emerald-300" /> : <Copy className="h-3.5 w-3.5" />}
+              {copied ? "Copied Credentials!" : "Copy All Credentials"}
+            </Button>
+          </div>
+        </div>
+      )}
+
       {msg && (
         <p
           role="status"
@@ -179,11 +277,18 @@ function AdminTeam() {
             onSubmit={(e) => void submit(e)}
             className="mb-4 grid gap-3 rounded-xl border border-border-subtle bg-bg p-3 sm:grid-cols-2"
           >
+            {formError && (
+              <div className="sm:col-span-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300 flex items-center gap-2">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{formError}</span>
+              </div>
+            )}
             <Field label="Full name">
               <input
                 required
                 className={inputClass}
                 value={form.full_name}
+                placeholder="e.g. Rahul Sharma"
                 onChange={(e) => setForm({ ...form, full_name: e.target.value })}
               />
             </Field>
@@ -193,6 +298,7 @@ function AdminTeam() {
                 type="email"
                 className={inputClass}
                 value={form.email}
+                placeholder="team.member@example.com"
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
               />
             </Field>
@@ -213,18 +319,30 @@ function AdminTeam() {
               <input
                 className={inputClass}
                 value={form.avatar_url}
+                placeholder="https://..."
                 onChange={(e) => setForm({ ...form, avatar_url: e.target.value })}
               />
             </Field>
-            <Field label="Password (Default for new members)">
-              <input
-                required
-                minLength={8}
-                type="text"
-                className={`${inputClass} font-mono text-brand-light opacity-80`}
-                value={form.password}
-                onChange={(e) => setForm({ ...form, password: e.target.value })}
-              />
+            <Field label="Password (Default / Initial login)">
+              <div className="flex gap-2">
+                <input
+                  required
+                  minLength={8}
+                  type="text"
+                  className={`${inputClass} font-mono text-brand-light flex-1`}
+                  value={form.password}
+                  onChange={(e) => setForm({ ...form, password: e.target.value })}
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="px-2.5 text-xs shrink-0"
+                  title="Generate new secure password"
+                  onClick={() => setForm({ ...form, password: generatePassword() })}
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                </Button>
+              </div>
             </Field>
 
             <Field label="Department / job title">
@@ -487,9 +605,9 @@ function AdminTeam() {
         </TableWrap>
       </Panel>
 
-      {detail && detailProfile && (
+      {detail && (
         <Panel
-          title={`Team profile — ${detailProfile.full_name}`}
+          title={`Team profile — ${detailProfile?.full_name || detail.team_code}`}
           action={
             <div className="flex items-center gap-2">
               <Button
@@ -521,16 +639,17 @@ function AdminTeam() {
                   <button
                     onClick={() => {
                       navigator.clipboard.writeText(detail.team_code);
-                      alert("Code copied to clipboard!");
+                      alert("Code copied to clipboard: " + detail.team_code);
                     }}
-                    className="text-[9px] px-1.5 py-0.5 rounded bg-[#ff7a00]/10 hover:bg-[#ff7a00]/20 text-[#ff7a00]"
+                    className="text-[9px] px-1.5 py-0.5 rounded bg-[#ff7a00]/10 hover:bg-[#ff7a00]/20 text-[#ff7a00] cursor-pointer"
                   >
                     Copy
                   </button>
                 </div>
               </div>
               <div className="space-y-1 pt-1">
-                <p className="text-text-secondary">Phone: {detailProfile.phone ?? "—"}</p>
+                <p className="text-text-secondary">Email: {detailProfile?.email ?? "—"}</p>
+                <p className="text-text-secondary">Phone: {detailProfile?.phone ?? "—"}</p>
                 <p className="text-text-secondary">Department: {detail.job_title}</p>
                 <p className="text-text-secondary">
                   Role: <span className="capitalize">{detailRole}</span>
@@ -554,7 +673,7 @@ function AdminTeam() {
                       <button
                         type="button"
                         onClick={() => setEditPerms(parsePerms(detail.permissions))}
-                        className="text-[10px] text-brand hover:underline font-semibold"
+                        className="text-[10px] text-brand hover:underline font-semibold cursor-pointer"
                       >
                         Edit Permissions
                       </button>
@@ -629,6 +748,126 @@ function AdminTeam() {
                 Completion rate:{" "}
                 {detailTotal > 0 ? Math.round((detailDone / detailTotal) * 100) : 0}%
               </p>
+
+              {/* Inline Action Sub-Panels */}
+              {resetPwdInput !== null && (
+                <div className="mt-2 rounded-xl border border-border-subtle bg-surface-2 p-2.5 space-y-2">
+                  <span className="text-[11px] font-semibold text-white block">Reset Member Password</span>
+                  <input
+                    type="text"
+                    className={`${inputClass} text-xs font-mono`}
+                    placeholder="New password (min 8 characters)"
+                    value={resetPwdInput}
+                    onChange={(e) => setResetPwdInput(e.target.value)}
+                  />
+                  <div className="flex gap-2">
+                    <Button
+                      disabled={busy || (resetPwdInput?.trim().length || 0) < 8}
+                      onClick={() => {
+                        if (resetPwdInput && resetPwdInput.trim().length >= 8) {
+                          void run(
+                            () => resetTeamPassword({ data: { id: detail.id, password: resetPwdInput.trim() } }),
+                            "Password reset successfully.",
+                          ).then(() => setResetPwdInput(null));
+                        }
+                      }}
+                    >
+                      Save Password
+                    </Button>
+                    <Button variant="ghost" onClick={() => setResetPwdInput(null)}>
+                      Cancel
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {editTitleInput !== null && (
+                <div className="mt-2 rounded-xl border border-border-subtle bg-surface-2 p-2.5 space-y-2">
+                  <span className="text-[11px] font-semibold text-white block">Edit Department / Title</span>
+                  <input
+                    type="text"
+                    className={`${inputClass} text-xs`}
+                    value={editTitleInput}
+                    onChange={(e) => setEditTitleInput(e.target.value)}
+                  />
+                  <div className="flex gap-2">
+                    <Button
+                      disabled={busy || !editTitleInput.trim()}
+                      onClick={() => {
+                        void run(
+                          () => updateTeamMember({ data: { id: detail.id, job_title: editTitleInput.trim() } }),
+                          "Job title updated.",
+                        ).then(() => setEditTitleInput(null));
+                      }}
+                    >
+                      Save Title
+                    </Button>
+                    <Button variant="ghost" onClick={() => setEditTitleInput(null)}>
+                      Cancel
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {editRoleInput !== null && (
+                <div className="mt-2 rounded-xl border border-border-subtle bg-surface-2 p-2.5 space-y-2">
+                  <span className="text-[11px] font-semibold text-white block">Change Member Role</span>
+                  <select
+                    className={`${inputClass} text-xs`}
+                    value={editRoleInput}
+                    onChange={(e) => setEditRoleInput(e.target.value as "team" | "admin")}
+                  >
+                    <option value="team">Team</option>
+                    <option value="admin">Admin</option>
+                  </select>
+                  <div className="flex gap-2">
+                    <Button
+                      disabled={busy}
+                      onClick={() => {
+                        void run(
+                          () => updateTeamMember({ data: { id: detail.id, role: editRoleInput } }),
+                          "Role updated successfully.",
+                        ).then(() => setEditRoleInput(null));
+                      }}
+                    >
+                      Save Role
+                    </Button>
+                    <Button variant="ghost" onClick={() => setEditRoleInput(null)}>
+                      Cancel
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {confirmDeleteId === detail.id && (
+                <div className="mt-2 rounded-xl border border-red-500/40 bg-red-500/10 p-3 space-y-2 text-xs">
+                  <span className="font-bold text-red-200 block">Delete Team Member?</span>
+                  <p className="text-zinc-300 text-[11px]">
+                    This action will remove the member and unassign all active requests. This cannot be undone.
+                  </p>
+                  <div className="flex gap-2 pt-1">
+                    <Button
+                      variant="danger"
+                      disabled={busy}
+                      onClick={() => {
+                        void run(
+                          () => deleteTeamMember({ data: { id: detail.id } }),
+                          "Team member removed.",
+                        ).then(() => {
+                          setConfirmDeleteId(null);
+                          setSelected(null);
+                        });
+                      }}
+                    >
+                      Yes, Delete Member
+                    </Button>
+                    <Button variant="ghost" onClick={() => setConfirmDeleteId(null)}>
+                      Cancel
+                    </Button>
+                  </div>
+                </div>
+              )}
+
               <div className="flex flex-wrap gap-2 pt-2">
                 <Button
                   variant={detail.is_active ? "danger" : "primary"}
@@ -646,45 +885,21 @@ function AdminTeam() {
                 <Button
                   variant="ghost"
                   disabled={busy}
-                  onClick={() => {
-                    const pwd = window.prompt("New password (min 8 characters)");
-                    if (pwd)
-                      void run(
-                        () => resetTeamPassword({ data: { id: detail.id, password: pwd } }),
-                        "Password reset.",
-                      );
-                  }}
+                  onClick={() => setResetPwdInput("Fb@" + Math.random().toString(36).slice(-6) + "99")}
                 >
                   Reset password
                 </Button>
                 <Button
                   variant="ghost"
                   disabled={busy}
-                  onClick={() => {
-                    const title = window.prompt("Department / job title", detail.job_title);
-                    if (title !== null)
-                      void run(
-                        () => updateTeamMember({ data: { id: detail.id, job_title: title } }),
-                        "Team member updated.",
-                      );
-                  }}
+                  onClick={() => setEditTitleInput(detail.job_title)}
                 >
                   Edit Title
                 </Button>
                 <Button
                   variant="ghost"
                   disabled={busy}
-                  onClick={() => {
-                    const newRole = window.prompt("Enter new role (team or admin):", detailRole);
-                    if (newRole === "team" || newRole === "admin") {
-                      void run(
-                        () => updateTeamMember({ data: { id: detail.id, role: newRole } }),
-                        "Role updated.",
-                      );
-                    } else if (newRole !== null) {
-                      alert("Invalid role. Must be 'team' or 'admin'.");
-                    }
-                  }}
+                  onClick={() => setEditRoleInput(detailRole as "team" | "admin")}
                 >
                   Edit Role
                 </Button>
@@ -698,17 +913,7 @@ function AdminTeam() {
                 <Button
                   variant="danger"
                   disabled={busy}
-                  onClick={() => {
-                    if (
-                      window.confirm("Delete this team member? Their requests will be unassigned.")
-                    ) {
-                      void run(
-                        () => deleteTeamMember({ data: { id: detail.id } }),
-                        "Team member removed.",
-                      );
-                      setSelected(null);
-                    }
-                  }}
+                  onClick={() => setConfirmDeleteId(detail.id)}
                 >
                   Delete
                 </Button>

@@ -52,7 +52,7 @@ public class MainActivity extends BridgeActivity {
                     return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
                 }
             } catch (Throwable t) {
-                return 10425;
+                return 10427;
             }
         }
 
@@ -61,7 +61,7 @@ public class MainActivity extends BridgeActivity {
             try {
                 return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
             } catch (Throwable t) {
-                return "1.4.25";
+                return "1.4.27";
             }
         }
 
@@ -710,14 +710,12 @@ public class MainActivity extends BridgeActivity {
             final String js = String.format(
                     "(function() {" +
                             "  var target = '%s';" +
-                            "  if (window.location && window.location.pathname !== target) {" +
-                            "    console.log('[NativeBridge] Navigating to ' + target);" +
-                            "    window.location.href = target;" +
-                            "  }" +
+                            "  window.__FORMBHARO_PENDING_ROUTE__ = target;" +
+                            "  window.dispatchEvent(new CustomEvent('formbhro:navigate', { detail: { route: target } }));" +
                             "})();",
                     escapeJs(targetRoute));
 
-            long[] delays = new long[] { 300, 800, 1600, 3000 };
+            long[] delays = new long[] { 200, 800 };
             for (long delay : delays) {
                 new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
                     if (MainActivity.this.bridge != null && MainActivity.this.bridge.getWebView() != null) {
@@ -888,7 +886,7 @@ public class MainActivity extends BridgeActivity {
                 webView.addJavascriptInterface(new FormbharoNativeBridge(), "FormbharoNativeBridge");
 
                 try {
-                    int currentVersion = 10426;
+                    int currentVersion = 10427;
                     android.content.SharedPreferences prefs = getSharedPreferences("formbhro_prefs",
                             android.content.Context.MODE_PRIVATE);
                     int lastVersion = prefs.getInt("last_cache_version_code", 0);

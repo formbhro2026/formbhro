@@ -36,7 +36,63 @@ function AdminUsers() {
 
   const { data, isLoading, refetch } = useQuery({
     queryKey: ["admin-users", page, limit, filter, debouncedQ],
-    queryFn: () => getAdminUsers({ data: { page, limit, filter, search: debouncedQ } }),
+    queryFn: async () => {
+      try {
+        return await getAdminUsers({ data: { page, limit, filter, search: debouncedQ } });
+      } catch (err) {
+        console.warn("[AdminUsers] getAdminUsers serverFn failed, using direct client fallback:", err);
+        const offset = (page - 1) * limit;
+
+        // Fallback 1: Direct RPC get_admin_users via client supabase
+        try {
+          const { data: rpcRows, error: rpcErr } = await (supabase.rpc as any)("get_admin_users", {
+            _search: debouncedQ || null,
+            _status: filter,
+            _limit: limit,
+            _offset: offset,
+          });
+          const rowsList = Array.isArray(rpcRows) ? (rpcRows as any[]) : [];
+          if (!rpcErr && rowsList.length >= 0) {
+            return {
+              users: rowsList as unknown as AdminUserRow[],
+              total: (rowsList[0] as any)?.total_count ?? rowsList.length,
+            };
+          }
+        } catch (_) {}
+
+        // Fallback 2: Direct profiles query
+        try {
+          let qProfiles = supabase.from("profiles").select("*", { count: "exact" });
+          if (debouncedQ) {
+            qProfiles = qProfiles.or(`full_name.ilike.%${debouncedQ}%,email.ilike.%${debouncedQ}%,phone.ilike.%${debouncedQ}%`);
+          }
+          if (filter === "active") qProfiles = qProfiles.eq("is_active", true);
+          if (filter === "suspended") qProfiles = qProfiles.eq("is_active", false);
+
+          const { data: profs, count } = await qProfiles
+            .range(offset, offset + limit - 1)
+            .order("created_at", { ascending: false });
+
+          return {
+            users: (profs || []).map((p: any) => ({
+              id: p.id,
+              full_name: p.full_name,
+              email: p.email,
+              phone: p.phone,
+              avatar_url: p.avatar_url,
+              is_active: p.is_active ?? true,
+              created_at: p.created_at,
+              total_count: count ?? (profs?.length || 0),
+              requests_count: 0,
+            })),
+            total: count ?? (profs?.length || 0),
+          };
+        } catch (tableErr) {
+          console.error("[AdminUsers] Direct table query failed:", tableErr);
+          return { users: [], total: 0 };
+        }
+      }
+    },
   });
 
   const list = data?.users ?? [];

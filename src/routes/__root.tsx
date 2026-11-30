@@ -606,12 +606,39 @@ function RootComponent() {
       });
     });
 
-    // Register FCM notification tap handler → navigates to the relevant route
+    // Register FCM notification tap handler → navigates to the relevant route safely via router
     void onNotificationTap((path) => {
-      window.location.href = path;
+      if (!path) return;
+      try {
+        void navigate({ to: path as any });
+      } catch (_) {
+        window.history.pushState(null, "", path);
+      }
     });
 
+    // Native intent route dispatch listener
+    const handleNativeNav = (e: any) => {
+      const target = e.detail?.route;
+      if (target) {
+        try {
+          void navigate({ to: target as any });
+        } catch (_) {
+          window.history.pushState(null, "", target);
+        }
+      }
+    };
+    window.addEventListener("formbhro:navigate", handleNativeNav);
+
+    if (typeof window !== "undefined" && (window as any).__FORMBHARO_PENDING_ROUTE__) {
+      const target = (window as any).__FORMBHARO_PENDING_ROUTE__;
+      delete (window as any).__FORMBHARO_PENDING_ROUTE__;
+      try {
+        void navigate({ to: target as any });
+      } catch (_) {}
+    }
+
     return () => {
+      window.removeEventListener("formbhro:navigate", handleNativeNav);
       cleanupFCMListeners();
     };
   }, [navigate]);

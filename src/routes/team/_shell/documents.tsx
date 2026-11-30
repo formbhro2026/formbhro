@@ -87,7 +87,7 @@ function TeamDocuments() {
           const { data: req } = await supabase
             .from("requests")
             .select("id, user_id, reference")
-            .or(`reference.ilike.%${q}%,id.ilike.%${q}%`)
+            .ilike("reference", `%${q}%`)
             .limit(1)
             .maybeSingle();
 
@@ -103,7 +103,7 @@ function TeamDocuments() {
             const { data: profs } = await supabase
               .from("profiles")
               .select("id, full_name, email, phone")
-              .or(`email.ilike.%${q}%,phone.ilike.%${q}%,full_name.ilike.%${q}%`)
+              .or(`email.ilike.%${q}%,phone.ilike.%${q}%`)
               .limit(1);
             if (profs && profs[0]) {
               profile = profs[0];
@@ -142,7 +142,50 @@ function TeamDocuments() {
             })),
           };
         } else {
-          res = { user: null, documents: [] };
+          // Direct file_name matching fallback
+          const { data: matchingDocs } = await supabase
+            .from("documents")
+            .select("*")
+            .ilike("file_name", `%${q}%`)
+            .order("created_at", { ascending: false })
+            .limit(50);
+
+          if (matchingDocs && matchingDocs.length > 0) {
+            const uploaderIds = Array.from(new Set(matchingDocs.map((d: any) => d.uploaded_by).filter(Boolean)));
+            const { data: profs } = await supabase
+              .from("profiles")
+              .select("id, full_name, email, phone")
+              .in("id", uploaderIds);
+            const profMap = new Map((profs || []).map((p: any) => [p.id, p]));
+
+            const firstProf = profMap.get(matchingDocs[0].uploaded_by);
+            res = {
+              user: {
+                id: matchingDocs[0].uploaded_by || "vault",
+                name: firstProf?.full_name || "Document Match",
+                email: firstProf?.email || "—",
+                phone: firstProf?.phone || "—",
+              },
+              documents: matchingDocs.map((d: any) => {
+                const p = profMap.get(d.uploaded_by);
+                return {
+                  id: d.id,
+                  name: d.file_name,
+                  kind: (d.kind || "doc") as any,
+                  size: d.size_bytes ? `${Math.round(d.size_bytes / 1024)} KB` : "—",
+                  storagePath: d.storage_path,
+                  previewUrl: d.storage_path,
+                  requestId: d.request_id || "Vault",
+                  requestTitle: "Direct File Match",
+                  uploadedBy: d.uploader_role === "user" ? (p?.full_name || "User") : "Support Team",
+                  date: new Date(d.created_at).toLocaleDateString(),
+                  createdAt: d.created_at,
+                };
+              }),
+            };
+          } else {
+            res = { user: null, documents: [] };
+          }
         }
       }
 
