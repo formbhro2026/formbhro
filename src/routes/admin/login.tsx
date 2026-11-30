@@ -5,6 +5,7 @@ import logoAsset from "@/assets/logo.png.asset.json";
 import { useAdmin } from "@/lib/admin-store";
 import { Button, Field, inputClass } from "@/components/admin/AdminUI";
 import { supabase } from "@/integrations/supabase/client";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 export const Route = createFileRoute("/admin/login")({
   ssr: false,
@@ -64,25 +65,28 @@ function AdminLogin() {
   };
 
   return (
-    <main className="relative flex min-h-screen items-center justify-center bg-bg px-4 py-10 text-white antialiased">
+    <main className="relative flex min-h-screen items-center justify-center bg-bg px-4 py-10 text-text antialiased transition-colors duration-200">
       {/* Top Navigation */}
       <div className="absolute top-5 left-4 right-4 max-w-sm mx-auto flex items-center justify-between">
         <button
           type="button"
           onClick={handleBack}
-          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-zinc-400 hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-text-muted hover:text-text hover:bg-surface-2 transition-colors cursor-pointer"
           aria-label="Go back"
         >
           <ArrowLeft className="h-4 w-4" />
           <span>Back</span>
         </button>
 
-        <Link
-          to="/"
-          className="text-xs font-medium text-zinc-400 hover:text-white transition-colors"
-        >
-          Home
-        </Link>
+        <div className="flex items-center gap-2">
+          <ThemeToggle showLabel />
+          <Link
+            to="/"
+            className="text-xs font-medium text-text-muted hover:text-text transition-colors"
+          >
+            Home
+          </Link>
+        </div>
       </div>
 
       <div className="w-full max-w-sm pt-6">
@@ -90,11 +94,11 @@ function AdminLogin() {
           <img src={logoAsset.url} alt="Formbhro" width={140} height={40} className="h-8 w-auto" />
         </div>
 
-        <div className="mt-6 rounded-2xl border border-white/10 bg-surface-1 p-6">
+        <div className="mt-6 rounded-2xl border border-border-subtle bg-surface-1 p-6 shadow-xl">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-brand/40 bg-brand/10 px-2.5 py-1 text-[11px] font-semibold text-brand-light">
             <ShieldCheck className="h-3 w-3" aria-hidden="true" /> Super Admin
           </span>
-          <h1 className="mt-3 text-xl font-bold">Admin console sign in</h1>
+          <h1 className="mt-3 text-xl font-bold text-text">Admin console sign in</h1>
           <p className="mt-1.5 text-xs leading-relaxed text-text-secondary">
             Restricted access. Every action is logged in the activity trail.
           </p>
@@ -172,21 +176,21 @@ function AdminLogin() {
           </form>
 
           {/* Quick Portal Switcher */}
-          <div className="mt-6 border-t border-white/5 pt-5 space-y-2.5">
+          <div className="mt-6 border-t border-border-subtle pt-5 space-y-2.5">
             <div className="text-[11px] font-medium text-text-muted text-center">
               Looking for a different portal?
             </div>
             <div className="grid grid-cols-2 gap-2">
               <Link
                 to="/auth"
-                className="flex items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-medium text-zinc-300 hover:border-brand/40 hover:text-white hover:bg-white/10 transition-colors"
+                className="flex items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-surface-2 px-3 py-2 text-xs font-medium text-text hover:border-brand/40 hover:text-brand hover:bg-surface-3 transition-colors"
               >
                 <LogIn className="h-3.5 w-3.5 text-brand" />
                 User Login
               </Link>
               <Link
                 to="/team/login"
-                className="flex items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-medium text-zinc-300 hover:border-[#ff7a00]/40 hover:text-white hover:bg-white/10 transition-colors"
+                className="flex items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-surface-2 px-3 py-2 text-xs font-medium text-text hover:border-[#ff7a00]/40 hover:text-[#ff7a00] hover:bg-surface-3 transition-colors"
               >
                 <Users className="h-3.5 w-3.5 text-[#ff7a00]" />
                 Team Login
@@ -197,7 +201,7 @@ function AdminLogin() {
               <button
                 type="button"
                 onClick={() => void handleClearSession()}
-                className="text-[11px] text-zinc-500 hover:text-zinc-300 underline transition-colors cursor-pointer"
+                className="text-[11px] text-text-muted hover:text-text underline transition-colors cursor-pointer"
               >
                 Reset session & switch account
               </button>

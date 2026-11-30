@@ -88,7 +88,7 @@ export function SearchBox({
         aria-label={label}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
-        className="min-h-10 w-full rounded-xl border border-border-subtle bg-bg pl-9 pr-3 text-xs text-white placeholder:text-text-muted focus:border-brand/50 focus:outline-none"
+        className="min-h-10 w-full rounded-xl border border-border-subtle bg-bg pl-9 pr-3 text-xs text-text placeholder:text-text-muted focus:border-brand/50 focus:outline-none"
       />
     </div>
   );
@@ -127,7 +127,7 @@ export function Button({
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "ghost" | "danger" }) {
   const variants = {
     primary: "bg-gradient-to-r from-brand-dark to-brand-light text-white",
-    ghost: "border border-border-strong bg-surface-1 text-text-secondary hover:text-white",
+    ghost: "border border-border-strong bg-surface-1 text-text-secondary hover:text-text",
     danger: "border border-red-400/30 bg-red-400/10 text-red-300",
   } as const;
   return (
@@ -152,7 +152,7 @@ export function Field({ label, children }: { label: string; children: ReactNode 
 }
 
 export const inputClass =
-  "min-h-10 w-full rounded-xl border border-border-subtle bg-bg px-3 text-xs text-white placeholder:text-text-muted focus:border-brand/50 focus:outline-none";
+  "min-h-10 w-full rounded-xl border border-border-subtle bg-bg px-3 text-xs text-text placeholder:text-text-muted focus:border-brand/50 focus:outline-none";
 
 export function TableWrap({ children }: { children: ReactNode }) {
   return (

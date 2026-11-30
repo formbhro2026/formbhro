@@ -3,6 +3,7 @@ import { useEffect, useState, useId } from "react";
 import { Info, Lock, ShieldCheck, Mail, Key, ArrowLeft, ShieldAlert, CheckCircle2, RefreshCw } from "lucide-react";
 import logoAsset from "@/assets/logo.png.asset.json";
 import { useTeamStore } from "@/lib/team-store";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCKOUT_MS = 15 * 60 * 1000; // 15 minutes
@@ -136,20 +137,28 @@ function TeamLogin() {
   };
 
   return (
-    <main className="relative flex min-h-screen items-center justify-center bg-[#050505] px-4 py-10 text-white antialiased">
-      <Link
-        to="/"
-        className="absolute top-6 left-6 flex items-center gap-2 text-sm font-medium text-zinc-500 hover:text-white transition-colors"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Back to Home
-      </Link>
-      <div className="w-full max-w-sm">
+    <main className="relative flex min-h-screen items-center justify-center bg-bg px-4 py-10 text-text antialiased transition-colors duration-200">
+      {/* Top Navigation */}
+      <div className="absolute top-5 left-4 right-4 max-w-sm mx-auto flex items-center justify-between">
+        <Link
+          to="/"
+          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-text-muted hover:text-text hover:bg-surface-2 transition-colors cursor-pointer"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          <span>Home</span>
+        </Link>
+
+        <div className="flex items-center gap-2">
+          <ThemeToggle showLabel />
+        </div>
+      </div>
+
+      <div className="w-full max-w-sm pt-6">
         <div className="flex justify-center">
           <img src={logoAsset.url} alt="Formbhro" width={140} height={40} className="h-8 w-auto" />
         </div>
 
-        <div className="mt-6 rounded-2xl border border-white/5 bg-white/5 p-6 backdrop-blur-md">
+        <div className="mt-6 rounded-2xl border border-border-subtle bg-surface-1 p-6 shadow-xl backdrop-blur-md">
           <div className="flex items-center justify-between">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[#ff7a00]/40 bg-[#ff7a00]/10 px-2.5 py-1 text-[11px] font-semibold text-[#ff7a00]">
               <ShieldCheck className="h-3 w-3" aria-hidden="true" /> Team Panel
@@ -159,10 +168,10 @@ function TeamLogin() {
             </span>
           </div>
 
-          <h1 className="mt-3 text-xl font-bold text-white">
+          <h1 className="mt-3 text-xl font-bold text-text">
             {step === "credentials" ? "Access Workspace" : "Security Verification"}
           </h1>
-          <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
+          <p className="mt-1.5 text-xs leading-relaxed text-text-secondary">
             {step === "credentials"
               ? "Enter your team email, password, and assigned administrator access code."
               : "Confirm human presence and device authorization to complete secure sign-in."}
@@ -181,7 +190,7 @@ function TeamLogin() {
           {notice && (
             <p
               role="status"
-              className="mt-4 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-[11px] text-zinc-400"
+              className="mt-4 rounded-xl border border-border-subtle bg-surface-2 px-3 py-2 text-[11px] text-text-secondary"
             >
               {notice}
             </p>
@@ -192,13 +201,13 @@ function TeamLogin() {
               <div>
                 <label
                   htmlFor="email"
-                  className="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider"
+                  className="text-[11px] font-semibold text-text-secondary uppercase tracking-wider"
                 >
                   Email Address
                 </label>
                 <div className="relative mt-1.5">
                   <Mail
-                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500"
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted"
                     aria-hidden="true"
                   />
                   <input
@@ -209,7 +218,7 @@ function TeamLogin() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="name@company.com"
-                    className="h-11 w-full rounded-xl border border-white/10 bg-white/5 pl-9 pr-3 text-sm text-white placeholder:text-zinc-600 focus:border-[#ff7a00]/50 outline-none transition-colors disabled:opacity-50"
+                    className="h-11 w-full rounded-xl border border-border-subtle bg-surface-2 pl-9 pr-3 text-sm text-text placeholder:text-text-muted focus:border-[#ff7a00]/50 outline-none transition-colors disabled:opacity-50"
                   />
                 </div>
               </div>
@@ -217,13 +226,13 @@ function TeamLogin() {
               <div>
                 <label
                   htmlFor="password"
-                  className="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider"
+                  className="text-[11px] font-semibold text-text-secondary uppercase tracking-wider"
                 >
                   Password
                 </label>
                 <div className="relative mt-1.5">
                   <Key
-                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500"
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted"
                     aria-hidden="true"
                   />
                   <input
@@ -234,7 +243,7 @@ function TeamLogin() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="h-11 w-full rounded-xl border border-white/10 bg-white/5 pl-9 pr-3 text-sm text-white placeholder:text-zinc-600 focus:border-[#ff7a00]/50 outline-none transition-colors disabled:opacity-50"
+                    className="h-11 w-full rounded-xl border border-border-subtle bg-surface-2 pl-9 pr-3 text-sm text-text placeholder:text-text-muted focus:border-[#ff7a00]/50 outline-none transition-colors disabled:opacity-50"
                   />
                 </div>
               </div>
@@ -242,13 +251,13 @@ function TeamLogin() {
               <div>
                 <label
                   htmlFor="team-code"
-                  className="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider"
+                  className="text-[11px] font-semibold text-text-secondary uppercase tracking-wider"
                 >
                   Team Access Code
                 </label>
                 <div className="relative mt-1.5">
                   <Lock
-                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500"
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted"
                     aria-hidden="true"
                   />
                   <input
@@ -259,19 +268,19 @@ function TeamLogin() {
                     value={code}
                     onChange={(e) => setCode(e.target.value)}
                     placeholder="FBH-XXXXXX"
-                    className="h-11 w-full rounded-xl border border-white/10 bg-white/5 pl-9 pr-3 text-sm text-white placeholder:text-zinc-600 focus:border-[#ff7a00]/50 outline-none transition-colors uppercase disabled:opacity-50"
+                    className="h-11 w-full rounded-xl border border-border-subtle bg-surface-2 pl-9 pr-3 text-sm text-text placeholder:text-text-muted focus:border-[#ff7a00]/50 outline-none transition-colors uppercase disabled:opacity-50"
                   />
                 </div>
               </div>
 
               <div className="flex items-center justify-between gap-3">
-                <label className="flex items-center gap-2 text-[11px] text-zinc-400 cursor-pointer">
+                <label className="flex items-center gap-2 text-[11px] text-text-secondary cursor-pointer">
                   <input
                     type="checkbox"
                     checked={remember}
                     disabled={isLocked || busy}
                     onChange={(e) => setRemember(e.target.checked)}
-                    className="h-4 w-4 rounded border-white/20 bg-white/5 accent-[#ff7a00]"
+                    className="h-4 w-4 rounded border-border-subtle bg-surface-2 accent-[#ff7a00]"
                   />
                   Keep me signed in
                 </label>
@@ -288,7 +297,7 @@ function TeamLogin() {
           ) : (
             <form onSubmit={onChallengeSubmit} className="mt-5 space-y-4" noValidate>
               <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3.5 text-center">
-                <span className="text-[11px] font-medium text-zinc-400 uppercase tracking-wider">
+                <span className="text-[11px] font-medium text-text-secondary uppercase tracking-wider">
                   One-Time Device Challenge Code
                 </span>
                 <div className="mt-1 flex items-center justify-center gap-3">
@@ -298,13 +307,13 @@ function TeamLogin() {
                   <button
                     type="button"
                     onClick={handleRegeneratePin}
-                    className="text-zinc-500 hover:text-white transition-colors"
+                    className="text-text-muted hover:text-text transition-colors"
                     title="Generate new PIN"
                   >
                     <RefreshCw className="h-3.5 w-3.5" />
                   </button>
                 </div>
-                <p className="mt-1 text-[10px] text-zinc-500">
+                <p className="mt-1 text-[10px] text-text-muted">
                   Prevents auto-login bypass and validates active device presence.
                 </p>
               </div>
@@ -312,7 +321,7 @@ function TeamLogin() {
               <div>
                 <label
                   htmlFor="challenge-pin"
-                  className="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider"
+                  className="text-[11px] font-semibold text-text-secondary uppercase tracking-wider"
                 >
                   Enter Verification PIN
                 </label>
@@ -325,7 +334,7 @@ function TeamLogin() {
                   value={enteredPin}
                   onChange={(e) => setEnteredPin(e.target.value.replace(/\D/g, ""))}
                   placeholder="6-digit PIN"
-                  className="mt-1.5 h-11 w-full text-center font-mono text-lg font-bold tracking-widest rounded-xl border border-white/10 bg-white/5 px-3 text-white placeholder:text-zinc-600 focus:border-emerald-500/50 outline-none transition-colors"
+                  className="mt-1.5 h-11 w-full text-center font-mono text-lg font-bold tracking-widest rounded-xl border border-border-subtle bg-surface-2 px-3 text-text placeholder:text-text-muted focus:border-emerald-500/50 outline-none transition-colors"
                 />
               </div>
 
@@ -336,7 +345,7 @@ function TeamLogin() {
                     setStep("credentials");
                     setError(null);
                   }}
-                  className="h-11 flex-1 rounded-xl border border-white/10 bg-white/5 text-xs font-semibold text-zinc-300 hover:bg-white/10 transition-colors"
+                  className="h-11 flex-1 rounded-xl border border-border-subtle bg-surface-2 text-xs font-semibold text-text hover:bg-surface-3 transition-colors"
                 >
                   Back
                 </button>
@@ -351,9 +360,9 @@ function TeamLogin() {
             </form>
           )}
 
-          <div className="mt-5 flex items-start gap-2 rounded-xl border border-white/5 bg-white/5 px-3 py-2.5">
-            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-zinc-500" aria-hidden="true" />
-            <p className="text-[11px] leading-relaxed text-zinc-400">
+          <div className="mt-5 flex items-start gap-2 rounded-xl border border-border-subtle bg-surface-2 px-3 py-2.5">
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-text-muted" aria-hidden="true" />
+            <p className="text-[11px] leading-relaxed text-text-secondary">
               Only authorized Formbhro team personnel are permitted. Unintended and automatic logins are strictly blocked.
             </p>
           </div>
@@ -366,7 +375,7 @@ function TeamLogin() {
                 "Please contact your Formbhro administrator to receive your team access credentials or reset your lockout.",
               )
             }
-            className="text-[11px] font-medium text-zinc-500 hover:text-[#ff7a00] transition-colors"
+            className="text-[11px] font-medium text-text-muted hover:text-[#ff7a00] transition-colors"
           >
             Need help accessing your account?
           </button>

@@ -22,6 +22,7 @@ import { getOrCreateAdminTeamChat } from "@/lib/api/admin-team-chat";
 import { toast } from "sonner";
 
 import { PresenceDot } from "@/components/team/PresenceDot";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 export const TEAM_NAV = [
   { label: "Home", to: "/team", icon: Home, exact: true },
@@ -140,6 +141,9 @@ export function TeamSidebar() {
         </div>
 
         <div className="mt-auto space-y-1 border-t border-border-subtle py-4">
+          <div className="px-3 pb-2">
+            <ThemeToggle showLabel className="w-full justify-center" />
+          </div>
           <Link
             to="/team/admin-chat"
             className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-brand-light transition-colors duration-200 hover:bg-brand/10 hover:text-brand text-left"

@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 import logoAsset from "@/assets/logo.png.asset.json";
 import { useAdmin } from "@/lib/admin-store";
 import { setTeamMemberAvailability } from "@/lib/api/admin.functions";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 export const ADMIN_NAV = [
   { label: "Dashboard", to: "/admin", icon: LayoutDashboard, exact: true },
@@ -208,7 +209,7 @@ function AvailabilitySelector() {
     <div className="m-2 px-3 py-2 text-xs flex items-center justify-between border border-border-subtle rounded-xl bg-bg-surface">
       <span className="text-text-secondary">Status:</span>
       <select
-        className="bg-transparent text-white text-xs outline-none cursor-pointer"
+        className="bg-surface-1 text-text text-xs outline-none cursor-pointer rounded px-1"
         value={status}
         disabled={busy}
         onChange={(e) => {
@@ -265,8 +266,9 @@ export function AdminTopbar({ title }: { title: string }) {
         >
           <Menu className="h-4 w-4" aria-hidden="true" />
         </button>
-        <h1 className="truncate text-sm font-semibold text-white">{title}</h1>
-        <div className="ml-auto flex items-center gap-3">
+        <h1 className="truncate text-sm font-semibold text-text">{title}</h1>
+        <div className="ml-auto flex items-center gap-2.5">
+          <ThemeToggle />
           <div className="relative">
             <button
               type="button"
