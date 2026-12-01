@@ -766,10 +766,39 @@ export const getAdminUsers = createServerFn({ method: "POST" })
       _offset: offset,
     });
 
-    if (error) throw new Error(error.message);
+    let users = (!error && Array.isArray(rows) ? rows : []) as AdminUserRow[];
+    let total = Number(users[0]?.total_count ?? 0) || users.length;
 
-    let users = (rows ?? []) as AdminUserRow[];
-    let total = rows?.[0]?.total_count ?? 0;
+    if (error || (users.length === 0 && !data.search?.trim() && data.filter === "all")) {
+      let qProfiles = supabaseAdmin
+        .from("profiles")
+        .select("id, full_name, email, phone, avatar_url, is_active, created_at", {
+          count: "exact",
+        });
+      if (data.filter === "active") qProfiles = qProfiles.eq("is_active", true);
+      if (data.filter === "suspended") qProfiles = qProfiles.eq("is_active", false);
+
+      const { data: profs, count, error: profErr } = await qProfiles
+        .order("created_at", { ascending: false })
+        .range(offset, offset + data.limit - 1);
+
+      if (!profErr && Array.isArray(profs)) {
+        users = profs.map((p: any) => ({
+          id: p.id,
+          full_name: p.full_name,
+          email: p.email,
+          phone: p.phone,
+          avatar_url: p.avatar_url,
+          is_active: p.is_active ?? true,
+          created_at: p.created_at,
+          total_count: count ?? profs.length,
+          requests_count: 0,
+        }));
+        total = count ?? profs.length;
+      } else if (error) {
+        throw new Error(error.message);
+      }
+    }
 
     // Fallback: if search was passed and no users were found via RPC, check if search is a User ID / UUID
     if (users.length === 0 && data.search?.trim()) {
@@ -1497,10 +1526,12 @@ export const searchUserDocuments = createServerFn({ method: "POST" })
         .maybeSingle();
       userProfile = prof;
     } else {
+      // 1a. Check if q is a request reference (e.g. FRM-B46703B) or matches a request id/reference
       // 1a. Check if q is a request reference (e.g. FRM-B46703B)
       const { data: matchingReq } = await supabaseAdmin
         .from("requests")
         .select("user_id, reference, id")
+        .or(`reference.ilike.%${q}%,id.ilike.%${q}%`)
         .ilike("reference", `%${q}%`)
         .limit(1)
         .maybeSingle();
@@ -1514,10 +1545,12 @@ export const searchUserDocuments = createServerFn({ method: "POST" })
           .maybeSingle();
         userProfile = prof;
       } else {
+        // 1b. Search profiles by email, phone, name, or partial id
         // 1b. Search profiles by email, phone, or name (UUID id cannot use ilike in PostgreSQL)
         const { data: profs } = await supabaseAdmin
           .from("profiles")
           .select("id, full_name, email, phone")
+          .or(`email.ilike.%${q}%,phone.ilike.%${q}%,full_name.ilike.%${q}%,id.ilike.%${q}%`)
           .or(`email.ilike.%${q}%,phone.ilike.%${q}%,full_name.ilike.%${q}%`)
           .limit(1);
         if (profs && profs.length > 0) {

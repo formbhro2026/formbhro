@@ -110,7 +110,7 @@ function AppShell() {
         <div
           className={cn("h-[100dvh] flex flex-col text-text antialiased bg-bg overflow-hidden")}
         >
-          <UserSidebar />
+          <UserSidebar /> 
           <div
             className={cn(
               "flex-1 lg:pl-60",

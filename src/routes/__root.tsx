@@ -634,7 +634,7 @@ function RootComponent() {
       delete (window as any).__FORMBHARO_PENDING_ROUTE__;
       try {
         void navigate({ to: target as any });
-      } catch (_) {}
+      } catch (_) { }
     }
 
     return () => {

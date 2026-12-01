@@ -293,11 +293,11 @@ export function AdminProvider({ children }: { children: ReactNode }) {
             if (!rpcErr && rpcData) {
               return rpcData as unknown as AdminAnalyticsStats;
             }
-          } catch (_) {}
+          } catch (_) { }
           try {
             const res = await getAdminAnalytics();
             if (res) return res;
-          } catch (_) {}
+          } catch (_) { }
           return DEFAULT_STATS;
         };
 
@@ -371,7 +371,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
           if (roleRow?.role === "admin") ok = true;
         }
       }
-    } catch (_) {}
+    } catch (_) { }
 
     setAuthed(ok);
     if (ok) {
@@ -687,7 +687,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
                 break;
               }
             }
-          } catch (_) {}
+          } catch (_) { }
           await new Promise((r) => setTimeout(r, 200));
         }
 

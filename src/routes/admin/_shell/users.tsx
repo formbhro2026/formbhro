@@ -37,44 +37,58 @@ function AdminUsers() {
   const { data, isLoading, refetch } = useQuery({
     queryKey: ["admin-users", page, limit, filter, debouncedQ],
     queryFn: async () => {
-      try {
-        return await getAdminUsers({ data: { page, limit, filter, search: debouncedQ } });
-      } catch (err) {
-        console.warn("[AdminUsers] getAdminUsers serverFn failed, using direct client fallback:", err);
-        const offset = (page - 1) * limit;
+      const offset = (page - 1) * limit;
+      const trimmedSearch = debouncedQ.trim();
 
-        // Fallback 1: Direct RPC get_admin_users via client supabase
-        try {
-          const { data: rpcRows, error: rpcErr } = await (supabase.rpc as any)("get_admin_users", {
-            _search: debouncedQ || null,
-            _status: filter,
-            _limit: limit,
-            _offset: offset,
-          });
-          const rowsList = Array.isArray(rpcRows) ? (rpcRows as any[]) : [];
-          if (!rpcErr && rowsList.length >= 0) {
+      // 1. Primary: Direct RPC get_admin_users via authenticated client supabase
+      try {
+        const { data: rpcRows, error: rpcErr } = await (supabase.rpc as any)("get_admin_users", {
+          _search: trimmedSearch || null,
+          _status: filter,
+          _limit: limit,
+          _offset: offset,
+        });
+
+        if (!rpcErr && Array.isArray(rpcRows)) {
+          if (rpcRows.length > 0 || trimmedSearch !== "" || filter !== "all") {
+            const firstTotal = Number((rpcRows[0] as any)?.total_count);
             return {
-              users: rowsList as unknown as AdminUserRow[],
-              total: (rowsList[0] as any)?.total_count ?? rowsList.length,
+              users: rpcRows as unknown as AdminUserRow[],
+              total: Number.isFinite(firstTotal) && firstTotal > 0 ? firstTotal : rpcRows.length,
             };
           }
-        } catch (_) {}
+        } else if (rpcErr) {
+          console.warn("[AdminUsers] get_admin_users RPC error:", rpcErr.message);
+        }
+      } catch (rpcCatchErr) {
+        console.warn("[AdminUsers] get_admin_users RPC threw:", rpcCatchErr);
+      }
 
-        // Fallback 2: Direct profiles query
-        try {
-          let qProfiles = supabase.from("profiles").select("*", { count: "exact" });
-          if (debouncedQ) {
-            qProfiles = qProfiles.or(`full_name.ilike.%${debouncedQ}%,email.ilike.%${debouncedQ}%,phone.ilike.%${debouncedQ}%`);
+      // 2. Fallback: Direct profiles table query
+      try {
+        let qProfiles = supabase.from("profiles").select("*", { count: "exact" });
+        if (trimmedSearch) {
+          const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+            trimmedSearch,
+          );
+          if (isUuid) {
+            qProfiles = qProfiles.eq("id", trimmedSearch);
+          } else {
+            qProfiles = qProfiles.or(
+              `full_name.ilike.%${trimmedSearch}%,email.ilike.%${trimmedSearch}%,phone.ilike.%${trimmedSearch}%`,
+            );
           }
-          if (filter === "active") qProfiles = qProfiles.eq("is_active", true);
-          if (filter === "suspended") qProfiles = qProfiles.eq("is_active", false);
+        }
+        if (filter === "active") qProfiles = qProfiles.eq("is_active", true);
+        if (filter === "suspended") qProfiles = qProfiles.eq("is_active", false);
 
-          const { data: profs, count } = await qProfiles
-            .range(offset, offset + limit - 1)
-            .order("created_at", { ascending: false });
+        const { data: profs, count, error: profErr } = await qProfiles
+          .range(offset, offset + limit - 1)
+          .order("created_at", { ascending: false });
 
+        if (!profErr && Array.isArray(profs) && (profs.length > 0 || trimmedSearch !== "")) {
           return {
-            users: (profs || []).map((p: any) => ({
+            users: profs.map((p: any) => ({
               id: p.id,
               full_name: p.full_name,
               email: p.email,
@@ -82,16 +96,29 @@ function AdminUsers() {
               avatar_url: p.avatar_url,
               is_active: p.is_active ?? true,
               created_at: p.created_at,
-              total_count: count ?? (profs?.length || 0),
+              total_count: count ?? profs.length,
               requests_count: 0,
             })),
-            total: count ?? (profs?.length || 0),
+            total: count ?? profs.length,
           };
-        } catch (tableErr) {
-          console.error("[AdminUsers] Direct table query failed:", tableErr);
-          return { users: [], total: 0 };
         }
+      } catch (tableErr) {
+        console.warn("[AdminUsers] Direct table query failed:", tableErr);
       }
+
+      // 3. Last resort: Server function (works when SSR/Nitro server is active)
+      try {
+        const res = await getAdminUsers({
+          data: { page, limit, filter, search: trimmedSearch || undefined },
+        });
+        if (res && Array.isArray(res.users)) {
+          return res;
+        }
+      } catch (serverErr) {
+        console.warn("[AdminUsers] getAdminUsers serverFn failed:", serverErr);
+      }
+
+      return { users: [], total: 0 };
     },
   });
 
@@ -127,7 +154,15 @@ function AdminUsers() {
   const toggleActive = async (id: string, active: boolean) => {
     setBusy(id);
     try {
-      await setUserActive({ data: { id, active } });
+      try {
+        await setUserActive({ data: { id, active } });
+      } catch {
+        const { error: updateErr } = await supabase
+          .from("profiles")
+          .update({ is_active: active })
+          .eq("id", id);
+        if (updateErr) throw updateErr;
+      }
       await refetch();
       if (selected && selected.id === id) {
         setSelected({ ...selected, is_active: active });
@@ -152,11 +187,10 @@ function AdminUsers() {
                   setFilter(f);
                   setPage(1);
                 }}
-                className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold capitalize ${
-                  filter === f
-                    ? "border-brand/40 bg-brand/10 text-brand-light"
-                    : "border-border-strong text-text-secondary"
-                }`}
+                className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold capitalize ${filter === f
+                  ? "border-brand/40 bg-brand/10 text-brand-light"
+                  : "border-border-strong text-text-secondary"
+                  }`}
               >
                 {f}
               </button>

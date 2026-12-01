@@ -52,7 +52,7 @@ public class MainActivity extends BridgeActivity {
                     return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
                 }
             } catch (Throwable t) {
-                return 10428;
+                return 10429;
             }
         }
 
@@ -61,7 +61,7 @@ public class MainActivity extends BridgeActivity {
             try {
                 return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
             } catch (Throwable t) {
-                return "1.4.28";
+                return "1.4.29";
             }
         }
 
@@ -711,7 +711,8 @@ public class MainActivity extends BridgeActivity {
                     "(function() {" +
                             "  var target = '%s';" +
                             "  window.__FORMBHARO_PENDING_ROUTE__ = target;" +
-                            "  window.dispatchEvent(new CustomEvent('formbhro:navigate', { detail: { route: target } }));" +
+                            "  window.dispatchEvent(new CustomEvent('formbhro:navigate', { detail: { route: target } }));"
+                            +
                             "})();",
                     escapeJs(targetRoute));
 
@@ -886,7 +887,7 @@ public class MainActivity extends BridgeActivity {
                 webView.addJavascriptInterface(new FormbharoNativeBridge(), "FormbharoNativeBridge");
 
                 try {
-                    int currentVersion = 10428;
+                    int currentVersion = 10429;
                     android.content.SharedPreferences prefs = getSharedPreferences("formbhro_prefs",
                             android.content.Context.MODE_PRIVATE);
                     int lastVersion = prefs.getInt("last_cache_version_code", 0);

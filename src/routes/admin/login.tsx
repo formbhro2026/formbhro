@@ -45,7 +45,7 @@ function AdminLogin() {
       localStorage.removeItem("formbhro:last_workspace");
       localStorage.removeItem("formbhro:redirect");
       sessionStorage.clear();
-    } catch (_) {}
+    } catch (_) { }
     setError(null);
     void navigate({ to: "/auth" });
   };
