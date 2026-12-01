@@ -1,4 +1,4 @@
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   LayoutDashboard,
   Users,
@@ -22,6 +22,7 @@ import { useState, useEffect } from "react";
 import { cn } from "@/lib/utils";
 import logoAsset from "@/assets/logo.png.asset.json";
 import { useAdmin } from "@/lib/admin-store";
+import { supabase } from "@/integrations/supabase/client";
 import { setTeamMemberAvailability } from "@/lib/api/admin.functions";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
@@ -248,8 +249,28 @@ export function AdminSidebar() {
 export function AdminTopbar({ title }: { title: string }) {
   const [navOpen, setNavOpen] = useState(false);
   const [open, setOpen] = useState(false);
+  const navigate = useNavigate();
 
-  const { loading } = useAdmin();
+  const { loading, notifications, refresh } = useAdmin();
+  const unreadNotifs = notifications.filter((n) => !n.is_read);
+  const unreadCount = unreadNotifs.length;
+
+  const markRead = async (id: string, requestId?: string | null) => {
+    setOpen(false);
+    await supabase.from("notifications").update({ is_read: true }).eq("id", id);
+    void refresh(true);
+    if (requestId) {
+      void navigate({ to: "/admin/chats", search: { r: requestId } as any });
+    }
+  };
+
+  const markAllRead = async () => {
+    const ids = unreadNotifs.map((n) => n.id);
+    if (!ids.length) return;
+    await supabase.from("notifications").update({ is_read: true }).in("id", ids);
+    void refresh(true);
+  };
+
   return (
     <>
       <header
@@ -273,10 +294,15 @@ export function AdminTopbar({ title }: { title: string }) {
             <button
               type="button"
               onClick={() => setOpen((o) => !o)}
+              aria-label="System notifications"
               className="relative grid h-9 w-9 place-items-center rounded-xl border border-border-subtle text-text-secondary hover:bg-white/5 hover:text-white"
             >
               <Bell className="h-4 w-4" aria-hidden="true" />
-              <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-brand" />
+              {unreadCount > 0 && (
+                <span className="absolute -right-1 -top-1 grid min-w-4 h-4 place-items-center rounded-full bg-brand px-1 text-[9px] font-bold text-white">
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </span>
+              )}
             </button>
             {open && (
               <>
@@ -284,13 +310,61 @@ export function AdminTopbar({ title }: { title: string }) {
                   className="fixed inset-0 z-[60] bg-black/20"
                   onClick={() => setOpen(false)}
                 />
-                <div className="fixed inset-x-3 top-[calc(3.75rem+env(safe-area-inset-top))] z-[70] max-w-sm rounded-2xl border border-border-subtle bg-bg shadow-2xl overflow-hidden sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-80">
-                  <div className="border-b border-border-subtle px-4 py-3">
-                    <h3 className="text-xs font-bold text-white">System Notifications</h3>
+                <div className="fixed inset-x-3 top-[calc(3.75rem+env(safe-area-inset-top))] z-[70] flex max-h-[70vh] max-w-sm flex-col overflow-hidden rounded-2xl border border-border-subtle bg-bg shadow-2xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-80">
+                  <div className="flex items-center justify-between border-b border-border-subtle px-4 py-3">
+                    <h3 className="text-xs font-bold text-white">
+                      System Notifications {unreadCount > 0 ? `(${unreadCount})` : ""}
+                    </h3>
+                    {unreadCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => void markAllRead()}
+                        className="text-[11px] font-semibold text-brand-light hover:underline"
+                      >
+                        Mark all read
+                      </button>
+                    )}
                   </div>
-                  <div className="p-8 text-center text-[11px] text-text-muted">
-                    No new system alerts.
-                  </div>
+                  {notifications.length === 0 ? (
+                    <div className="p-8 text-center text-[11px] text-text-muted">
+                      No new system alerts.
+                    </div>
+                  ) : (
+                    <ul className="flex-1 overflow-y-auto divide-y divide-border-subtle/50">
+                      {notifications.slice(0, 40).map((n) => (
+                        <li key={n.id}>
+                          <button
+                            type="button"
+                            onClick={() => void markRead(n.id, n.request_id)}
+                            className={cn(
+                              "flex w-full items-start gap-2.5 px-4 py-3 text-left transition-colors hover:bg-white/5",
+                              !n.is_read && "bg-brand/[0.04]",
+                            )}
+                          >
+                            <span
+                              className={cn(
+                                "mt-1.5 h-2 w-2 shrink-0 rounded-full",
+                                n.is_read ? "bg-white/15" : "bg-brand",
+                              )}
+                            />
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-xs font-semibold text-white">
+                                {n.title || "Notification"}
+                              </p>
+                              {n.body && (
+                                <p className="mt-0.5 line-clamp-2 text-[11px] text-text-secondary">
+                                  {n.body}
+                                </p>
+                              )}
+                              <p className="mt-1 text-[10px] text-text-muted">
+                                {new Date(n.created_at).toLocaleString()}
+                              </p>
+                            </div>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
               </>
             )}

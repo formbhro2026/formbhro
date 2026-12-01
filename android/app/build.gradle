@@ -7,8 +7,8 @@ android {
         applicationId "com.formbhro.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 10430
-        versionName "1.4.30"
+        versionCode 10431
+        versionName "1.4.31"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
     androidResources {

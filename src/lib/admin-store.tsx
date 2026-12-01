@@ -115,7 +115,15 @@ async function loadAll(): Promise<AdminData> {
         .limit(100)
         .then((r) => r, () => ({ data: [] })),
       supabase.from("settings").select("*").maybeSingle().then((r) => r, () => ({ data: null })),
-      listAllNotifications({ data: { limit: 150 } }).catch(() => []),
+      supabase
+        .from("notifications")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(150)
+        .then(
+          (r) => (r.error ? listAllNotifications({ data: { limit: 150 } }).catch(() => []) : (r.data ?? [])),
+          () => listAllNotifications({ data: { limit: 150 } }).catch(() => []),
+        ),
     ]);
 
     const notifications = (notificationsRes as NotificationRow[]) || [];

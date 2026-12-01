@@ -39,10 +39,12 @@ export async function markNotificationRead(id: string, isRead = true) {
 }
 
 export async function markAllNotificationsRead() {
-  const { error } = await supabase
-    .from("notifications")
-    .update({ is_read: true })
-    .eq("is_read", false);
+  const { data: userData } = await supabase.auth.getUser();
+  let query = supabase.from("notifications").update({ is_read: true }).eq("is_read", false);
+  if (userData?.user?.id) {
+    query = query.eq("receiver_id", userData.user.id);
+  }
+  const { error } = await query;
   if (error) throw new ApiError(error.message, error.code);
 }
 
