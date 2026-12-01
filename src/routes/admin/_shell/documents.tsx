@@ -4,7 +4,7 @@ import { FileText, Search, User, Loader2, ArrowRight } from "lucide-react";
 import { TeamDocumentCard } from "@/components/team/TeamDocumentCard";
 import { TeamDocumentPreview } from "@/components/team/TeamDocumentPreview";
 import { EmptyState } from "@/components/common/EmptyState";
-import { searchUserDocuments } from "@/lib/api/admin.functions";
+import { searchDocumentsClientFirst } from "@/lib/doc-search";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -62,129 +62,7 @@ function AdminDocuments() {
     setSearching(true);
     setHasSearched(true);
     try {
-      let res: any = null;
-      try {
-        res = await searchUserDocuments({ data: { query: q } });
-      } catch (srvErr: any) {
-        console.warn("Server searchUserDocuments failed, falling back to direct client lookup:", srvErr);
-        const { supabase } = await import("@/integrations/supabase/client");
-        const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-        let targetUid: string | null = null;
-        let profile: any = null;
-
-        if (uuidRegex.test(q)) {
-          targetUid = q;
-          const { data: p } = await supabase
-            .from("profiles")
-            .select("id, full_name, email, phone")
-            .eq("id", targetUid)
-            .maybeSingle();
-          profile = p;
-        } else {
-          const { data: req } = await supabase
-            .from("requests")
-            .select("id, user_id, reference")
-            .ilike("reference", `%${q}%`)
-            .limit(1)
-            .maybeSingle();
-
-          if (req?.user_id) {
-            targetUid = req.user_id;
-            const { data: p } = await supabase
-              .from("profiles")
-              .select("id, full_name, email, phone")
-              .eq("id", targetUid)
-              .maybeSingle();
-            profile = p;
-          } else {
-            const { data: profs } = await supabase
-              .from("profiles")
-              .select("id, full_name, email, phone")
-              .or(`email.ilike.%${q}%,phone.ilike.%${q}%,full_name.ilike.%${q}%`)
-              .limit(1);
-            if (profs && profs[0]) {
-              profile = profs[0];
-              targetUid = profs[0].id;
-            }
-          }
-        }
-
-        if (targetUid) {
-          const { data: docs } = await supabase
-            .from("documents")
-            .select("*")
-            .or(`uploaded_by.eq.${targetUid},request_id.eq.${targetUid}`)
-            .order("created_at", { ascending: false })
-            .limit(100);
-
-          res = {
-            user: {
-              id: targetUid,
-              name: profile?.full_name || "User",
-              email: profile?.email || "—",
-              phone: profile?.phone || "—",
-            },
-            documents: (docs || []).map((d: any) => ({
-              id: d.id,
-              name: d.file_name,
-              kind: (d.kind || "doc") as any,
-              size: d.size_bytes ? `${Math.round(d.size_bytes / 1024)} KB` : "—",
-              storagePath: d.storage_path,
-              previewUrl: d.storage_path,
-              requestId: d.request_id || "Vault",
-              requestTitle: "Document",
-              uploadedBy: d.uploader_role === "user" ? (profile?.full_name || "User") : "Support Team",
-              date: new Date(d.created_at).toLocaleDateString(),
-              createdAt: d.created_at,
-            })),
-          };
-        } else {
-          // Direct file_name matching fallback
-          const { data: matchingDocs } = await supabase
-            .from("documents")
-            .select("*")
-            .ilike("file_name", `%${q}%`)
-            .order("created_at", { ascending: false })
-            .limit(50);
-
-          if (matchingDocs && matchingDocs.length > 0) {
-            const uploaderIds = Array.from(new Set(matchingDocs.map((d: any) => d.uploaded_by).filter(Boolean)));
-            const { data: profs } = await supabase
-              .from("profiles")
-              .select("id, full_name, email, phone")
-              .in("id", uploaderIds);
-            const profMap = new Map((profs || []).map((p: any) => [p.id, p]));
-
-            const firstProf = profMap.get(matchingDocs[0].uploaded_by);
-            res = {
-              user: {
-                id: matchingDocs[0].uploaded_by || "vault",
-                name: firstProf?.full_name || "Document Match",
-                email: firstProf?.email || "—",
-                phone: firstProf?.phone || "—",
-              },
-              documents: matchingDocs.map((d: any) => {
-                const p = profMap.get(d.uploaded_by);
-                return {
-                  id: d.id,
-                  name: d.file_name,
-                  kind: (d.kind || "doc") as any,
-                  size: d.size_bytes ? `${Math.round(d.size_bytes / 1024)} KB` : "—",
-                  storagePath: d.storage_path,
-                  previewUrl: d.storage_path,
-                  requestId: d.request_id || "Vault",
-                  requestTitle: "Direct File Match",
-                  uploadedBy: d.uploader_role === "user" ? (p?.full_name || "User") : "Support Team",
-                  date: new Date(d.created_at).toLocaleDateString(),
-                  createdAt: d.created_at,
-                };
-              }),
-            };
-          } else {
-            res = { user: null, documents: [] };
-          }
-        }
-      }
+      const res = await searchDocumentsClientFirst(q);
 
       if (!res.user) {
         setSearchedUser(null);

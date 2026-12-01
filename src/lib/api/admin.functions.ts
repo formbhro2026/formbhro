@@ -1526,12 +1526,10 @@ export const searchUserDocuments = createServerFn({ method: "POST" })
         .maybeSingle();
       userProfile = prof;
     } else {
-      // 1a. Check if q is a request reference (e.g. FRM-B46703B) or matches a request id/reference
       // 1a. Check if q is a request reference (e.g. FRM-B46703B)
       const { data: matchingReq } = await supabaseAdmin
         .from("requests")
         .select("user_id, reference, id")
-        .or(`reference.ilike.%${q}%,id.ilike.%${q}%`)
         .ilike("reference", `%${q}%`)
         .limit(1)
         .maybeSingle();
@@ -1545,12 +1543,10 @@ export const searchUserDocuments = createServerFn({ method: "POST" })
           .maybeSingle();
         userProfile = prof;
       } else {
-        // 1b. Search profiles by email, phone, name, or partial id
         // 1b. Search profiles by email, phone, or name (UUID id cannot use ilike in PostgreSQL)
         const { data: profs } = await supabaseAdmin
           .from("profiles")
           .select("id, full_name, email, phone")
-          .or(`email.ilike.%${q}%,phone.ilike.%${q}%,full_name.ilike.%${q}%,id.ilike.%${q}%`)
           .or(`email.ilike.%${q}%,phone.ilike.%${q}%,full_name.ilike.%${q}%`)
           .limit(1);
         if (profs && profs.length > 0) {
