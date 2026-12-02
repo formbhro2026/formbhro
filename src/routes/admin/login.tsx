@@ -136,7 +136,7 @@ function AdminLogin() {
                   value={username}
                   autoComplete="username"
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="Rakesh@RbRb@Formbhro or rbrb@formbhro.com"
+                  placeholder="Enter admin username or email"
                 />
               </div>
             </Field>
