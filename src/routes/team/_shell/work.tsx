@@ -56,6 +56,7 @@ import { WorkFilters, type WorkFilterValues } from "@/components/team/WorkFilter
 import { MessageAttachment } from "@/components/team/MessageAttachment";
 import { TransferButton, EscalateButton } from "@/components/team/TransferModal";
 import { ChatTagButton, ChatTagBadges } from "@/components/team/ChatTagModal";
+import { FloatingUserNotes } from "@/components/team/FloatingUserNotes";
 import {
   PaymentStatusSelect,
   PaymentStatusBadge,
@@ -155,6 +156,7 @@ function WorkArea() {
     setStatus,
     markRead,
     assignToMe,
+    updateTags,
     updatePaymentStatus,
   } = useTeamStore();
   const { height: viewportHeight } = useVisualViewport();
@@ -778,6 +780,16 @@ function WorkArea() {
           document={preview}
           onClose={() => setPreviewId(null)}
           onDelete={() => void deleteDocument(preview.id, preview.storagePath)}
+        />
+      )}
+      {selected && (
+        <FloatingUserNotes
+          userId={selected.userId || (selected as any).user_id}
+          userName={selected.userName || "User"}
+          requestUuid={selected.requestUuid}
+          requestId={selected.id}
+          currentTags={selected.tags}
+          onTagsUpdated={(newTags) => updateTags(selected.id, newTags)}
         />
       )}
       {completionTarget && (

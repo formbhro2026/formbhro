@@ -394,13 +394,7 @@ function AdminRequests() {
                       </Field>
                     </div>
 
-                    <div className="pt-2">
-                      <Link to="/admin/chats" search={{ request: detail?.id }} className="w-full">
-                        <Button className="w-full bg-brand/10 text-brand hover:bg-brand/20 border border-brand/20 h-10 text-xs font-bold rounded-xl">
-                          Open Request Chat
-                        </Button>
-                      </Link>
-                    </div>
+                    {/* User-team chats are hidden in Admin panel */}
                   </section>
                 </div>
 

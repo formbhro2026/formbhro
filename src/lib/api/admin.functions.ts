@@ -196,17 +196,20 @@ export const createTeamMember = createServerFn({ method: "POST" })
     });
     if (error || !created.user) throw new Error(error?.message ?? "Could not create the account");
 
-    await supabaseAdmin
-      .from("profiles")
-      .update({
+    const { error: profErr } = await supabaseAdmin.from("profiles").upsert(
+      {
+        id: created.user.id,
+        email: data.email,
         full_name: data.full_name,
         phone: data.phone ?? null,
         avatar_url: data.avatar_url || null,
         is_active: data.active,
-      })
-      .eq("id", created.user.id);
+      },
+      { onConflict: "id" },
+    );
+    if (profErr) throw new Error(`Profile save failed: ${profErr.message}`);
 
-    await supabaseAdmin.from("team_members").upsert(
+    const { error: tmErr } = await supabaseAdmin.from("team_members").upsert(
       {
         id: created.user.id,
         job_title: data.job_title,
@@ -217,10 +220,12 @@ export const createTeamMember = createServerFn({ method: "POST" })
       },
       { onConflict: "id" },
     );
+    if (tmErr) throw new Error(`Team member save failed: ${tmErr.message}`);
 
-    await supabaseAdmin
+    const { error: roleErr } = await supabaseAdmin
       .from("user_roles")
       .upsert({ user_id: created.user.id, role: data.role }, { onConflict: "user_id,role" });
+    if (roleErr) throw new Error(`Role assignment failed: ${roleErr.message}`);
 
     await supabaseAdmin.from("activity_logs").insert({
       actor_id: context.userId,

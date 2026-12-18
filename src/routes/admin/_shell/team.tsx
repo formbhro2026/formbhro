@@ -23,6 +23,54 @@ import {
 } from "@/lib/api/admin.functions";
 import { PresenceDot, getPresenceStatus, isOnline } from "@/components/team/PresenceDot";
 import { cn } from "@/lib/utils";
+import { supabase } from "@/integrations/supabase/client";
+
+async function callAdminTeamApi<T>(
+  action: "create" | "update" | "resetPassword" | "setActive" | "delete",
+  payload: Record<string, unknown>,
+  serverFnFallback: () => Promise<T>,
+): Promise<T> {
+  const { data: sessionData } = await supabase.auth.getSession();
+  const token = sessionData?.session?.access_token;
+
+  const isNativeOrLocalApk =
+    typeof window !== "undefined" &&
+    (window.location.protocol === "capacitor:" ||
+      (window.location.hostname === "localhost" && !window.location.port));
+
+  const apiUrl = isNativeOrLocalApk
+    ? "https://www.formbhro.com/api/admin-team"
+    : "/api/admin-team";
+
+  if (token) {
+    try {
+      const resp = await fetch(apiUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ action, data: payload }),
+      });
+
+      const contentType = resp.headers.get("content-type") || "";
+      if (contentType.includes("application/json")) {
+        const json = await resp.json();
+        if (!resp.ok) {
+          throw new Error(json?.error || `Request failed (${resp.status})`);
+        }
+        return json as T;
+      }
+    } catch (err: any) {
+      // Only fall back to serverFn when /api/admin-team itself isn't mounted (e.g. local vite dev)
+      if (err?.message && !err.message.includes("Failed to fetch")) {
+        throw err;
+      }
+    }
+  }
+
+  return await serverFnFallback();
+}
 
 export const Route = createFileRoute("/admin/_shell/team")({ component: AdminTeam });
 
@@ -167,17 +215,23 @@ function AdminTeam() {
     setFormError(null);
     setBusy(true);
     try {
-      const res = await createTeamMember({
-        data: {
-          ...form,
-          phone: form.phone || undefined,
-          avatar_url: form.avatar_url || undefined,
-        },
-      });
+      const payload = {
+        ...form,
+        phone: form.phone || undefined,
+        avatar_url: form.avatar_url || undefined,
+      };
+      const res: any = await callAdminTeamApi("create", payload, () =>
+        createTeamMember({ data: payload }),
+      );
+      if (!res || typeof res !== "object" || !res.id || !res.team_code) {
+        throw new Error(
+          "Team member could not be saved to the database. Please check your connection and try again.",
+        );
+      }
       setNewMemberCreated({
-        full_name: (res as any)?.full_name || form.full_name,
-        email: (res as any)?.email || form.email,
-        team_code: (res as any)?.team_code || "T-" + Math.floor(100000 + Math.random() * 900000),
+        full_name: res.full_name || form.full_name,
+        email: res.email || form.email,
+        team_code: res.team_code,
         password: form.password,
       });
       setForm({ ...BLANK, password: generatePassword() });
@@ -185,7 +239,7 @@ function AdminTeam() {
       await refresh();
       setMsg({
         tone: "ok",
-        text: `Team member ${(res as any)?.full_name || form.full_name} created successfully! Team code generated.`,
+        text: `Team member ${res.full_name || form.full_name} created successfully!`,
       });
     } catch (err: any) {
       const errMsg = err instanceof Error ? err.message : "Failed to create team member.";
@@ -708,9 +762,14 @@ function AdminTeam() {
                           onClick={() =>
                             void run(
                               () =>
-                                updateTeamMember({
-                                  data: { id: detail.id, permissions: editPerms },
-                                }),
+                                callAdminTeamApi(
+                                  "update",
+                                  { id: detail.id, permissions: editPerms },
+                                  () =>
+                                    updateTeamMember({
+                                      data: { id: detail.id, permissions: editPerms },
+                                    }),
+                                ),
                               "Permissions updated successfully.",
                             ).then(() => setEditPerms(null))
                           }
@@ -765,7 +824,15 @@ function AdminTeam() {
                       onClick={() => {
                         if (resetPwdInput && resetPwdInput.trim().length >= 8) {
                           void run(
-                            () => resetTeamPassword({ data: { id: detail.id, password: resetPwdInput.trim() } }),
+                            () =>
+                              callAdminTeamApi(
+                                "resetPassword",
+                                { id: detail.id, password: resetPwdInput.trim() },
+                                () =>
+                                  resetTeamPassword({
+                                    data: { id: detail.id, password: resetPwdInput.trim() },
+                                  }),
+                              ),
                             "Password reset successfully.",
                           ).then(() => setResetPwdInput(null));
                         }
@@ -794,7 +861,15 @@ function AdminTeam() {
                       disabled={busy || !editTitleInput.trim()}
                       onClick={() => {
                         void run(
-                          () => updateTeamMember({ data: { id: detail.id, job_title: editTitleInput.trim() } }),
+                          () =>
+                            callAdminTeamApi(
+                              "update",
+                              { id: detail.id, job_title: editTitleInput.trim() },
+                              () =>
+                                updateTeamMember({
+                                  data: { id: detail.id, job_title: editTitleInput.trim() },
+                                }),
+                            ),
                           "Job title updated.",
                         ).then(() => setEditTitleInput(null));
                       }}
@@ -824,7 +899,12 @@ function AdminTeam() {
                       disabled={busy}
                       onClick={() => {
                         void run(
-                          () => updateTeamMember({ data: { id: detail.id, role: editRoleInput } }),
+                          () =>
+                            callAdminTeamApi(
+                              "update",
+                              { id: detail.id, role: editRoleInput },
+                              () => updateTeamMember({ data: { id: detail.id, role: editRoleInput } }),
+                            ),
                           "Role updated successfully.",
                         ).then(() => setEditRoleInput(null));
                       }}
@@ -850,7 +930,12 @@ function AdminTeam() {
                       disabled={busy}
                       onClick={() => {
                         void run(
-                          () => deleteTeamMember({ data: { id: detail.id } }),
+                          () =>
+                            callAdminTeamApi(
+                              "delete",
+                              { id: detail.id },
+                              () => deleteTeamMember({ data: { id: detail.id } }),
+                            ),
                           "Team member removed.",
                         ).then(() => {
                           setConfirmDeleteId(null);
@@ -874,7 +959,11 @@ function AdminTeam() {
                   onClick={() =>
                     void run(
                       () =>
-                        setTeamMemberActive({ data: { id: detail.id, active: !detail.is_active } }),
+                        callAdminTeamApi(
+                          "setActive",
+                          { id: detail.id, active: !detail.is_active },
+                          () => setTeamMemberActive({ data: { id: detail.id, active: !detail.is_active } }),
+                        ),
                       "Status updated.",
                     )
                   }

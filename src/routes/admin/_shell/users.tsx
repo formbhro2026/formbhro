@@ -250,16 +250,6 @@ function AdminUsers() {
                     <td className="px-3 py-2.5 text-text-muted">{formatDate(p.created_at)}</td>
                     <td className="px-3 py-2.5 text-right">
                       <div className="flex items-center justify-end gap-1.5">
-                        <Link
-                          to="/admin/chats"
-                          search={{ mode: "user-search", userId: p.id }}
-                          className="inline-flex"
-                          title="View user history & chats in User Search"
-                        >
-                          <Button variant="ghost" className="h-7 px-2 text-[10px]">
-                            History
-                          </Button>
-                        </Link>
                         <Button
                           variant={p.is_active ? "danger" : "ghost"}
                           className="h-7 px-2 text-[10px]"
@@ -339,13 +329,6 @@ function AdminUsers() {
               <p className="text-text-secondary">Joined: {formatDate(selected.created_at)}</p>
               <p className="text-text-secondary">Requests: {selected.requests_count}</p>
               <div className="flex flex-wrap gap-2 pt-2">
-                <Link
-                  to="/admin/chats"
-                  search={{ mode: "user-search", userId: selected.id }}
-                  className="inline-flex"
-                >
-                  <Button variant="ghost">Full User History & Chats</Button>
-                </Link>
                 <Button
                   variant={selected.is_active ? "danger" : "primary"}
                   onClick={() => void toggleActive(selected.id, !selected.is_active)}

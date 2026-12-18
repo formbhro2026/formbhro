@@ -26,7 +26,13 @@ export function getTagStyle(tag: string) {
 }
 
 export function ChatTagBadges({ tags, className }: { tags?: string[]; className?: string }) {
-  const visibleTags = (tags || []).filter((t) => !t.startsWith("payment:"));
+  const visibleTags = (tags || []).filter(
+    (t) =>
+      !t.startsWith("payment:") &&
+      !t.startsWith("pnote:") &&
+      !t.startsWith("esc_note:") &&
+      !t.startsWith("user_note:"),
+  );
   if (visibleTags.length === 0) return null;
   return (
     <div className={cn("flex flex-wrap gap-1", className)}>
@@ -94,7 +100,7 @@ export function ChatTagButton({
             .or(`id.eq.${requestId},reference.eq.${requestId}`)
             .maybeSingle();
           if (req?.user_id) targetUserId = req.user_id;
-        } catch (_) {}
+        } catch (_) { }
       }
 
       if (saveAsPermanent && targetUserId) {
@@ -205,27 +211,41 @@ export function ChatTagButton({
                 </form>
 
                 {/* Active Custom Tags */}
-                {tags.filter((t) => !PRESET_TAGS.some((p) => p.label === t)).length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 pt-1">
-                    {tags
-                      .filter((t) => !PRESET_TAGS.some((p) => p.label === t))
-                      .map((customTag) => (
-                        <span
-                          key={customTag}
-                          className="inline-flex items-center gap-1 rounded-lg border border-brand/30 bg-brand/15 px-2.5 py-1 text-xs text-brand-light"
-                        >
-                          {customTag}
-                          <button
-                            type="button"
-                            onClick={() => toggleTag(customTag)}
-                            className="text-text-muted hover:text-white ml-0.5"
+                {tags.filter(
+                  (t) =>
+                    !PRESET_TAGS.some((p) => p.label === t) &&
+                    !t.startsWith("payment:") &&
+                    !t.startsWith("pnote:") &&
+                    !t.startsWith("esc_note:") &&
+                    !t.startsWith("user_note:"),
+                ).length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {tags
+                        .filter(
+                          (t) =>
+                            !PRESET_TAGS.some((p) => p.label === t) &&
+                            !t.startsWith("payment:") &&
+                            !t.startsWith("pnote:") &&
+                            !t.startsWith("esc_note:") &&
+                            !t.startsWith("user_note:"),
+                        )
+                        .map((customTag) => (
+                          <span
+                            key={customTag}
+                            className="inline-flex items-center gap-1 rounded-lg border border-brand/30 bg-brand/15 px-2.5 py-1 text-xs text-brand-light"
                           >
-                            <X className="h-3 w-3" />
-                          </button>
-                        </span>
-                      ))}
-                  </div>
-                )}
+                            {customTag}
+                            <button
+                              type="button"
+                              onClick={() => toggleTag(customTag)}
+                              className="text-text-muted hover:text-white ml-0.5"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </span>
+                        ))}
+                    </div>
+                  )}
               </div>
 
               {/* Permanent User Tag Option */}

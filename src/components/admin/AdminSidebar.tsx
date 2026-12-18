@@ -31,29 +31,14 @@ export const ADMIN_NAV = [
   { label: "Users", to: "/admin/users", icon: Users, exact: false },
   { label: "Team Members", to: "/admin/team", icon: UserCog, exact: false },
   { label: "Requests", to: "/admin/requests", icon: Inbox, exact: false },
-  { label: "Chats", to: "/admin/chats", icon: MessagesSquare, exact: false },
+  {
+    label: "Team Chats",
+    to: "/admin/chats",
+    search: { type: "team" as const },
+    icon: MessagesSquare,
+    exact: false,
+  },
   { label: "Documents", to: "/admin/documents", icon: FileText, exact: false },
-  {
-    label: "User Search",
-    to: "/admin/chats",
-    search: { mode: "user-search" as const },
-    icon: User,
-    exact: false,
-  },
-  {
-    label: "Chat Search",
-    to: "/admin/chats",
-    search: { mode: "chat-search" as const },
-    icon: Search,
-    exact: false,
-  },
-  {
-    label: "Escalated Chats",
-    to: "/admin/chats",
-    search: { f: "escalated" as const },
-    icon: AlertTriangle,
-    exact: false,
-  },
   { label: "Templates", to: "/admin/templates", icon: MessageSquareText, exact: false },
   { label: "Announcements", to: "/admin/news", icon: Megaphone, exact: false },
   { label: "Categories", to: "/admin/categories", icon: Tag, exact: false },
@@ -71,36 +56,7 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
       {ADMIN_NAV.map((item) => {
         const { label, to, icon: Icon, exact } = item;
         const search = "search" in item ? (item as any).search : undefined;
-        const isEscalatedLink = label === "Escalated Chats";
-        const isUserSearchLink = label === "User Search";
-        const isChatSearchLink = label === "Chat Search";
-        const isRegularChatLink = label === "Chats";
-        const hasEscalatedParam =
-          searchStr.includes("f=escalated") ||
-          (typeof window !== "undefined" && window.location.search.includes("f=escalated"));
-        const hasUserSearchParam =
-          searchStr.includes("mode=user-search") ||
-          (typeof window !== "undefined" && window.location.search.includes("mode=user-search"));
-        const hasChatSearchParam =
-          searchStr.includes("mode=chat-search") ||
-          (typeof window !== "undefined" && window.location.search.includes("mode=chat-search"));
-
-        let active = false;
-        if (isEscalatedLink) {
-          active = pathname === "/admin/chats" && hasEscalatedParam;
-        } else if (isUserSearchLink) {
-          active = pathname === "/admin/chats" && hasUserSearchParam;
-        } else if (isChatSearchLink) {
-          active = pathname === "/admin/chats" && hasChatSearchParam;
-        } else if (isRegularChatLink) {
-          active =
-            pathname === "/admin/chats" &&
-            !hasEscalatedParam &&
-            !hasUserSearchParam &&
-            !hasChatSearchParam;
-        } else {
-          active = exact ? pathname === to : pathname.startsWith(to);
-        }
+        const active = exact ? pathname === to : pathname.startsWith(to);
 
         return (
           <Link
@@ -112,9 +68,7 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
             className={cn(
               "flex min-h-10 items-center justify-between rounded-xl px-3 text-xs font-medium transition-colors duration-200",
               active
-                ? isEscalatedLink
-                  ? "bg-amber-500/15 text-amber-400 font-bold border border-amber-500/30 shadow-xs"
-                  : "bg-brand/10 text-brand font-semibold"
+                ? "bg-brand/10 text-brand font-semibold"
                 : "text-text-secondary hover:bg-surface-2 hover:text-text",
             )}
           >
@@ -122,24 +76,13 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
               <Icon
                 className={cn(
                   "h-4 w-4 shrink-0",
-                  active
-                    ? isEscalatedLink
-                      ? "text-amber-400"
-                      : "text-brand"
-                    : isEscalatedLink
-                      ? "text-amber-400/80"
-                      : "text-text-muted",
+                  active ? "text-brand" : "text-text-muted",
                 )}
                 strokeWidth={1.75}
                 aria-hidden="true"
               />
               <span className="truncate">{label}</span>
             </div>
-            {isEscalatedLink && (
-              <span className="rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-bold text-amber-400">
-                Folder
-              </span>
-            )}
           </Link>
         );
       })}

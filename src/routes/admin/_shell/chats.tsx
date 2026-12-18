@@ -107,9 +107,9 @@ const STATUSES: DbRequestStatus[] = [
 function AdminChats() {
   const searchParams = Route.useSearch();
   const navigate = useNavigate();
-  const initialRequest = searchParams.request;
+  const initialRequest = undefined;
   const initialTeamMember = searchParams.teamMember;
-  const initialType = searchParams.type || (initialTeamMember ? "team" : "monitor");
+  const initialType = "team" as const;
 
   const { activity, profileOf, refresh, requestsPage, requestsTotal, fetchRequestsPage, team, profiles } =
     useAdmin();
@@ -121,7 +121,7 @@ function AdminChats() {
     initialTeamMember,
   );
   const [messages, setMessages] = useState<messagesApi.MessageWithDoc[]>([]);
-  const [chatType, setChatType] = useState<"monitor" | "team">(initialType);
+  const [chatType, setChatType] = useState<"monitor" | "team">("team");
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [room, setRoom] = useState<any>(null);
@@ -132,34 +132,16 @@ function AdminChats() {
   const [quickReplies, setQuickReplies] = useState<any[]>([]);
   const [showQuickReplies, setShowQuickReplies] = useState(false);
 
-  // ── Navigation Section: "threads" | "user-search" | "chat-search" | "team" ──
-  const [sidebarSection, setSidebarSection] = useState<"threads" | "user-search" | "chat-search" | "team">(
-    searchParams.type === "team"
-      ? "team"
-      : searchParams.mode === "user-search" || searchParams.userId
-        ? "user-search"
-        : searchParams.mode === "chat-search" || searchParams.chatId
-          ? "chat-search"
-          : "threads",
-  );
+  // ── Navigation Section: locked to "team" (user-team chats hidden in admin panel) ──
+  const [sidebarSection, setSidebarSection] = useState<"threads" | "user-search" | "chat-search" | "team">("team");
 
   // Sync search parameters bidirectionally (handles history back/forward)
   useEffect(() => {
-    setActiveId(searchParams.request);
+    setActiveId(undefined);
     setSelectedTeamMemberId(searchParams.teamMember);
-    if (searchParams.type) {
-      setChatType(searchParams.type);
-    }
-    if (searchParams.type === "team") {
-      setSidebarSection("team");
-    } else if (searchParams.mode === "user-search" || searchParams.userId) {
-      setSidebarSection("user-search");
-    } else if (searchParams.mode === "chat-search" || searchParams.chatId) {
-      setSidebarSection("chat-search");
-    } else if (searchParams.mode === "threads") {
-      setSidebarSection("threads");
-    }
-  }, [searchParams.request, searchParams.teamMember, searchParams.type, searchParams.mode, searchParams.userId, searchParams.chatId]);
+    setChatType("team");
+    setSidebarSection("team");
+  }, [searchParams.teamMember]);
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => setCurrentAdminId(data.user?.id ?? null));
@@ -944,68 +926,7 @@ function AdminChats() {
           }
           className={cn("h-full overflow-y-auto", isMobileDetailOpen ? "hidden xl:block" : "block")}
         >
-          {/* Dedicated Section Mode Switcher */}
-          <div className="grid grid-cols-4 gap-1 p-1 bg-surface-2 rounded-xl border border-border-subtle mb-3 shrink-0">
-            <button
-              type="button"
-              onClick={() => handleSwitchSection("threads")}
-              className={cn(
-                "flex flex-col sm:flex-row items-center justify-center gap-1 py-1.5 px-1 rounded-lg text-[10px] font-bold transition-all",
-                sidebarSection === "threads"
-                  ? "bg-brand text-white shadow-sm"
-                  : "text-text-muted hover:text-text hover:bg-surface-3",
-              )}
-              title="Active Chats List"
-            >
-              <MessageSquare className="h-3 w-3 shrink-0" />
-              <span className="truncate">Chats</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleSwitchSection("user-search")}
-              className={cn(
-                "flex flex-col sm:flex-row items-center justify-center gap-1 py-1.5 px-1 rounded-lg text-[10px] font-bold transition-all",
-                sidebarSection === "user-search"
-                  ? "bg-brand text-white shadow-sm"
-                  : "text-text-muted hover:text-text hover:bg-surface-3",
-              )}
-              title="Search by Unique User ID"
-            >
-              <User className="h-3 w-3 shrink-0" />
-              <span className="truncate">User Search</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleSwitchSection("chat-search")}
-              className={cn(
-                "flex flex-col sm:flex-row items-center justify-center gap-1 py-1.5 px-1 rounded-lg text-[10px] font-bold transition-all",
-                sidebarSection === "chat-search"
-                  ? "bg-brand text-white shadow-sm"
-                  : "text-text-muted hover:text-text hover:bg-surface-3",
-              )}
-              title="Search by Chat ID"
-            >
-              <Search className="h-3 w-3 shrink-0" />
-              <span className="truncate">Chat Search</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleSwitchSection("team")}
-              className={cn(
-                "flex flex-col sm:flex-row items-center justify-center gap-1 py-1.5 px-1 rounded-lg text-[10px] font-bold transition-all",
-                sidebarSection === "team"
-                  ? "bg-brand text-white shadow-sm"
-                  : "text-text-muted hover:text-text hover:bg-surface-3",
-              )}
-              title="Team Direct Chats"
-            >
-              <Users className="h-3 w-3 shrink-0" />
-              <span className="truncate">Team</span>
-            </button>
-          </div>
+          {/* User-team chats are hidden in Admin panel; only Team Direct chats are shown */}
 
           {/* ── 1. ACTIVE THREADS / REQUESTS LIST ── */}
           {sidebarSection === "threads" && (
